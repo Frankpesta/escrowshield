@@ -1,26 +1,155 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
+/*
+ * EscrowShield design tokens (derived from docs: navy hero bands, emerald actions,
+ * Space Grotesk headings, Inter body, JetBrains Mono for addresses and hashes).
+ */
 @theme inline {
+  --font-sans: var(--font-inter);
+  --font-heading: var(--font-space-grotesk);
+  --font-mono: var(--font-jetbrains-mono);
+
+  /* Brand scales */
+  --color-navy-50: #eef2fa;
+  --color-navy-100: #d9e1f2;
+  --color-navy-200: #b3c2e3;
+  --color-navy-300: #8299cb;
+  --color-navy-400: #5470ac;
+  --color-navy-500: #34508c;
+  --color-navy-600: #1f3f78;
+  --color-navy-700: #17305c;
+  --color-navy-800: #102244;
+  --color-navy-900: #0b1830;
+  --color-navy-950: #060e1d;
+
+  --color-emerald-50: #ecfdf5;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10b981;
+  --color-emerald-600: #059669;
+  --color-emerald-700: #047857;
+  --color-emerald-800: #065f46;
+  --color-emerald-900: #064e3b;
+
+  --color-surface: var(--surface);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  --radius: 0.75rem;
+  --surface: #f6f8fb;
+  --background: #ffffff;
+  --foreground: #0f1b33;
+  --card: #ffffff;
+  --card-foreground: #0f1b33;
+  --popover: #ffffff;
+  --popover-foreground: #0f1b33;
+  --primary: #047857; /* emerald-700: AA contrast with white text */
+  --primary-foreground: #ffffff;
+  --secondary: #eef2fa;
+  --secondary-foreground: #0b1830;
+  --muted: #f1f4f9;
+  --muted-foreground: #5b6b85;
+  --accent: #ecfdf5;
+  --accent-foreground: #065f46;
+  --destructive: #c62a2a;
+  --border: #e2e8f0;
+  --input: #d5dde9;
+  --ring: #10b981;
+  --chart-1: #047857;
+  --chart-2: #1f3f78;
+  --chart-3: #34d399;
+  --chart-4: #8299cb;
+  --chart-5: #b45309;
+  /* User dashboard sidebar: navy */
+  --sidebar: #0b1830;
+  --sidebar-foreground: #d9e1f2;
+  --sidebar-primary: #10b981;
+  --sidebar-primary-foreground: #04120c;
+  --sidebar-accent: #17305c;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #17305c;
+  --sidebar-ring: #34d399;
+}
+
+/* Admin console uses the darker sidebar from the canvas. */
+.admin-theme {
+  --sidebar: #060e1d;
+  --sidebar-accent: #102244;
+  --sidebar-border: #102244;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-heading tracking-tight;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer utilities {
+  /* Navy hero band with a subtle emerald glow */
+  .bg-hero {
+    background:
+      radial-gradient(60rem 30rem at 85% -10%, rgb(16 185 129 / 0.18), transparent 60%),
+      radial-gradient(40rem 24rem at -10% 110%, rgb(31 63 120 / 0.55), transparent 60%),
+      var(--color-navy-900);
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
 }
