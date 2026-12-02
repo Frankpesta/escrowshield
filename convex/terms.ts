@@ -8,6 +8,8 @@ import { assertNewDealsOpen, checkTerms, diffTerms, normalizeTerms, snapshotOf, 
 import { getSetting } from "./lib/settings";
 import { TX_LIMITS } from "./lib/txRules";
 import { addressPatch } from "./transactions";
+import { assertDealWithinLimits, assertWithinPerDeal } from "./lib/tiers";
+import { checksAtLock } from "./lib/risk";
 import type { MutationCtx } from "./_generated/server";
 
 const addressArgs = {
@@ -48,6 +50,7 @@ export const counter = mutation({
     const terms = normalizeTerms(a.terms);
     if (diffTerms(latest.snapshot, terms).length === 0) fail("INVALID", "Change at least one term, or accept the current ones.");
     const { asset, fees } = await checkTerms(ctx, terms);
+    await assertWithinPerDeal(ctx, p.user, terms.priceUsdCents);
     const message = a.message?.trim().slice(0, TX_LIMITS.message.max) || undefined;
 
     // Re-check the proposer's own address against the (possibly new) asset.
@@ -122,11 +125,14 @@ export const accept = mutation({
       fail("INVALID_ADDRESS", p.role === "buyer" ? "Enter the wallet where you'll receive the seller's crypto." : "The buyer still needs to add their receiving wallet.");
     }
 
+    await assertDealWithinLimits(ctx, p.tx, p.user._id);
+
     const now = Date.now();
     const hours = await getSetting(ctx, "timers.paymentWindowHours");
     await ctx.db.patch(latest._id, { status: "accepted" });
-    await applyTransition(ctx, p.tx, "accept_terms", { actor: p.role, userId: p.user._id }, {
+    const locked = await applyTransition(ctx, p.tx, "accept_terms", { actor: p.role, userId: p.user._id }, {
       patch: {
+        lockedAt: now,
         ...mine,
         ...swap,
         receivingAddress: asset.receivingAddress,
@@ -137,6 +143,7 @@ export const accept = mutation({
       },
       data: { version: latest.version },
     });
+    await checksAtLock(ctx, locked);
     const buyerId = p.role === "buyer" ? p.user._id : p.otherId;
     const sellerId = p.role === "seller" ? p.user._id : p.otherId;
     await notifyUser(ctx, buyerId, {

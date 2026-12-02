@@ -1,13 +1,14 @@
 import { v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
-import type { Doc, Id } from "./_generated/dataModel";
-import { cancelPending, settlementsOf } from "./lib/settlementStore";
+import type { Doc } from "./_generated/dataModel";
+import { cancelPending, prepareSettlement, settlementsOf } from "./lib/settlementStore";
+import { promoteIfEligible } from "./lib/tiers";
 import { fail, requireAdmin } from "./lib/auth";
 import { audit, requireReason } from "./lib/audit";
-import { loadAsset, loadTx, parseAdminAmount, previewPlans, settleContext, settleKindsFor, settlementView, userBrief } from "./lib/adminView";
+import { assertNotOwnDeal, loadAsset, loadTx, parseAdminAmount, previewPlans, settleContext, settleKindsFor, settlementView, userBrief } from "./lib/adminView";
 import { formatUnits } from "./lib/money";
 import { notifyUser } from "./lib/notify";
-import { planSettlement, type SettleKind } from "./lib/settlement";
+import type { SettleKind } from "./lib/settlement";
 import { applyTransition, logEvent } from "./lib/transitions";
 import { isValidTxHash } from "./lib/txRules";
 
@@ -131,73 +132,8 @@ export const prepare = mutation({
   },
   handler: async (ctx, a) => {
     const admin = await requireAdmin(ctx);
-    const reason = requireReason(a.reason);
     const tx = await loadTx(ctx, a.txId);
-    if (!settleKindsFor(tx.status).includes(a.kind)) {
-      fail("INVALID_STATE", `A ${a.kind} isn't possible while the deal is ${tx.status.replace(/_/g, " ")}.`);
-    }
-    const existing = (await settlementsOf(ctx, tx._id)).filter((s) => s.status !== "cancelled");
-    if (existing.length) fail("ALREADY_PREPARED", "Settlement is already prepared for this deal. Cancel it first to change the decision.");
-
-    let sellerBps = 0;
-    if (a.kind === "split") {
-      const pct = a.sellerPercent;
-      if (pct === undefined || !Number.isFinite(pct) || pct <= 0 || pct >= 100) fail("INVALID", "For a split, give the seller a share between 0 and 100%.");
-      sellerBps = Math.round(pct * 100);
-    }
-
-    const c = await settleContext(ctx, tx);
-    if (c.received <= 0n) fail("NOTHING_RECEIVED", "No payment has been confirmed on this deal.");
-    let plan;
-    try {
-      plan = planSettlement(a.kind, c, sellerBps);
-    } catch (e) {
-      fail("INVALID", (e as Error).message);
-    }
-
-    const toSeller = () => tx.sellerPayoutAddress ?? fail("NO_ADDRESS", "The seller has no locked payout address.");
-    const toBuyer = () => tx.buyerRefundAddress ?? fail("NO_ADDRESS", "The buyer has no locked refund address.");
-    const rows: { kind: Kind; amount: bigint; destination: string; memo?: string }[] = [];
-    if (a.kind === "release") rows.push({ kind: "release", amount: plan.toSeller, destination: toSeller(), memo: tx.sellerPayoutMemo });
-    if (a.kind === "refund") rows.push({ kind: "refund", amount: plan.toBuyer, destination: toBuyer(), memo: tx.buyerRefundMemo });
-    if (a.kind === "split") {
-      rows.push({ kind: "split_release", amount: plan.toSeller, destination: toSeller(), memo: tx.sellerPayoutMemo });
-      rows.push({ kind: "split_refund", amount: plan.toBuyer, destination: toBuyer(), memo: tx.buyerRefundMemo });
-    }
-    if (plan.overpayRefund > 0n) rows.push({ kind: "overpay_refund", amount: plan.overpayRefund, destination: toBuyer(), memo: tx.buyerRefundMemo });
-    const payable = rows.filter((r) => r.amount > 0n);
-    if (!payable.length) fail("INVALID", "There's nothing to send for this decision.");
-
-    const now = Date.now();
-    const ids: Id<"settlements">[] = [];
-    for (const r of payable) {
-      ids.push(
-        await ctx.db.insert("settlements", {
-          kind: r.kind,
-          txId: tx._id,
-          assetKey: c.asset.key,
-          amount: r.amount.toString(),
-          destination: r.destination,
-          destinationMemo: r.memo,
-          reason,
-          status: "pending",
-          createdBy: admin.user._id,
-          createdAt: now,
-        }),
-      );
-    }
-    await ctx.db.patch(tx._id, { resolution: a.kind, updatedAt: now });
-    const summary = payable.map((r) => ({ kind: r.kind, amount: r.amount.toString(), destination: r.destination }));
-    await logEvent(ctx, tx._id, "settlement_prepared", { actor: "admin", userId: admin.user._id }, { decision: a.kind, sellerBps: a.kind === "split" ? sellerBps : undefined });
-    await audit(ctx, admin, {
-      action: "settlement.prepare",
-      entityType: "transaction",
-      entityId: tx._id,
-      before: { status: tx.status },
-      after: { decision: a.kind, sellerBps: a.kind === "split" ? sellerBps : undefined, platformFee: plan.platformFee.toString(), rows: summary },
-      reason,
-    });
-    return { settlementIds: ids };
+    return await prepareSettlement(ctx, admin, tx, { kind: a.kind, sellerPercent: a.sellerPercent, reason: a.reason });
   },
 });
 
@@ -208,11 +144,15 @@ export const cancelPrepared = mutation({
     const admin = await requireAdmin(ctx);
     const reason = requireReason(a.reason);
     const tx = await loadTx(ctx, a.txId);
+    assertNotOwnDeal(admin, tx);
     const rows = await settlementsOf(ctx, tx._id);
     if (rows.some((s) => s.status === "paid")) fail("PARTLY_PAID", "Part of this settlement is already paid. Finish it instead of cancelling.");
     const pending = rows.filter((s) => s.status === "pending");
     if (!pending.length) fail("INVALID_STATE", "There's no prepared settlement to cancel.");
     await cancelPending(ctx, tx, pending);
+    // A withdrawn dispute decision sends the dispute back to the admin queue.
+    const d = await ctx.db.query("disputes").withIndex("by_tx", (q) => q.eq("txId", tx._id)).order("desc").first();
+    if (d && d.status === "deciding") await ctx.db.patch(d._id, { status: "open", outcome: undefined });
     await logEvent(ctx, tx._id, "settlement_cancelled", { actor: "admin", userId: admin.user._id }, { reason });
     await audit(ctx, admin, {
       action: "settlement.cancel",
@@ -235,6 +175,7 @@ export const markPaid = mutation({
     if (s.status === "paid") fail("ALREADY_PAID", "This settlement is already marked paid.");
     if (s.status === "cancelled") fail("CANCELLED", "This settlement was cancelled.");
     const tx = await loadTx(ctx, s.txId);
+    assertNotOwnDeal(admin, tx);
     if (tx.status === "on_hold") fail("ON_HOLD", "The deal is on hold. Release the hold before paying.");
     const asset = await loadAsset(ctx, s.assetKey);
     const hash = a.txHash.trim();
@@ -305,6 +246,12 @@ export const markPaid = mutation({
         .withIndex("by_tx", (q) => q.eq("txId", tx._id))
         .order("desc")
         .first();
+      if (dispute && dispute.status !== "resolved" && decision && decision !== "split") {
+        // Release = the buyer lost the dispute; refund = the seller lost it.
+        const loser = decision === "release" ? tx.buyerId : tx.sellerId;
+        const u = loser && (await ctx.db.get(loser));
+        if (u) await ctx.db.patch(u._id, { disputesLost: (u.disputesLost ?? 0) + 1 });
+      }
       if (dispute && dispute.status !== "resolved" && decision) {
         await ctx.db.patch(dispute._id, {
           status: "resolved",
@@ -315,6 +262,7 @@ export const markPaid = mutation({
           splitBuyerAmount: decision === "split" ? paid.find((r) => r.kind === "split_refund")?.amount : undefined,
         });
       }
+      if (decision !== "refund") for (const id of [tx.sellerId, tx.buyerId]) await promoteIfEligible(ctx, id);
       settled = true;
     } else {
       await logEvent(ctx, tx._id, "settlement_paid", { actor: "admin", userId: admin.user._id }, { kind: s.kind, txHash: hash });

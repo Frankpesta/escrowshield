@@ -1,3 +1,4 @@
+import { v } from "convex/values";
 import { query } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { requireAdmin } from "./lib/auth";
@@ -97,6 +98,12 @@ export const overview = query({
         .withIndex("by_status", (q) => q.eq("status", "pending"))
         .take(1000)
     ).length;
+    const disputesWaiting = (
+      await ctx.db
+        .query("disputes")
+        .withIndex("by_status", (q) => q.eq("status", "open"))
+        .take(1000)
+    ).length;
     const kycPending = (
       await ctx.db
         .query("kycSubmissions")
@@ -111,7 +118,143 @@ export const overview = query({
       kycPending,
       activeDeals: funded.n + delivered.n,
       kill: { pauseNewDeals: !!kill?.value, maintenance: !!maint?.value },
-      badges: { payments: submitted.n, queue: accepted.n + refundsDue + pendingSettlements, kyc: kycPending, disputes: disputed.n },
+      badges: { payments: submitted.n, queue: accepted.n + refundsDue + pendingSettlements, kyc: kycPending, disputes: disputesWaiting },
+    };
+  },
+});
+
+const DAY_MS = 86_400_000;
+/** Live pipeline order for the "deals by status" bars. */
+const PIPELINE: Doc<"transactions">["status"][] = [
+  "pending_acceptance",
+  "negotiating",
+  "awaiting_payment",
+  "payment_submitted",
+  "underpaid",
+  "funded",
+  "delivered",
+  "accepted",
+  "disputed",
+  "on_hold",
+];
+/** Timeline events too noisy for the admin activity feed. */
+const QUIET_EVENTS = new Set(["quote"]);
+
+/**
+ * Admin overview dashboard: KPIs with the previous period for deltas, funded volume per
+ * day, the live pipeline, newest deals and recent activity. Days are bucketed in the
+ * admin's own time zone (`tzOffsetMinutes` = minutes ahead of UTC, e.g. 60 for Lagos).
+ */
+export const dashboard = query({
+  args: { days: v.union(v.literal(7), v.literal(30), v.literal(90)), tzOffsetMinutes: v.number() },
+  handler: async (ctx, { days, tzOffsetMinutes }) => {
+    await requireAdmin(ctx);
+    const tz = Math.max(-14 * 60, Math.min(14 * 60, Math.round(tzOffsetMinutes))) * 60_000;
+    const now = Date.now();
+    const todayStart = Math.floor((now + tz) / DAY_MS) * DAY_MS - tz;
+    const start = todayStart - (days - 1) * DAY_MS;
+    const prevStart = start - days * DAY_MS;
+    const dayIndex = (at: number) => Math.floor((at - start) / DAY_MS);
+
+    const series = Array.from({ length: days }, (_, i) => ({ day: start + i * DAY_MS, fundedUsdCents: 0, fundedCount: 0 }));
+    const cur = { fundedUsdCents: 0, feesUsdCents: 0, started: 0, settled: 0 };
+    const prev = { fundedUsdCents: 0, feesUsdCents: 0, started: 0, settled: 0 };
+
+    // Walk timeline events newest-first until we're past the previous period.
+    const txCache = new Map<string, Doc<"transactions"> | null>();
+    const txOf = async (id: Doc<"txEvents">["txId"]) => {
+      if (!txCache.has(id)) txCache.set(id, await ctx.db.get(id));
+      return txCache.get(id)!;
+    };
+    let scanned = 0;
+    for await (const e of ctx.db.query("txEvents").order("desc")) {
+      if (e.at < prevStart || ++scanned > 50_000) break;
+      if (!["payment_confirmed", "send", "mark_released", "mark_refunded"].includes(e.type)) continue;
+      const bucket = e.at >= start ? cur : prev;
+      const tx = await txOf(e.txId);
+      if (!tx) continue;
+      if (e.type === "send") bucket.started++;
+      if (e.type === "payment_confirmed") {
+        bucket.fundedUsdCents += tx.priceUsdCents;
+        if (bucket === cur) {
+          const s = series[dayIndex(e.at)];
+          if (s) {
+            s.fundedUsdCents += tx.priceUsdCents;
+            s.fundedCount++;
+          }
+        }
+      }
+      if (e.type === "mark_released" || e.type === "mark_refunded") {
+        bucket.settled++;
+        // The platform keeps its fee on releases and splits; a full refund returns it.
+        if (e.type === "mark_released") bucket.feesUsdCents += tx.feeUsdCents;
+      }
+    }
+
+    // Live pipeline and money currently in escrow (USD value at deal price + buyer fee).
+    const pipeline = [];
+    let heldUsdCents = 0;
+    for (const status of PIPELINE) {
+      const rows = await ctx.db
+        .query("transactions")
+        .withIndex("by_status", (q) => q.eq("status", status))
+        .take(5000);
+      pipeline.push({ status, count: rows.length });
+      if (MONEY_STATUSES.includes(status) && status !== "payment_submitted") {
+        for (const t of rows) if (t.amountReceived) heldUsdCents += t.priceUsdCents + t.buyerFeeUsdCents;
+      }
+    }
+
+    // Newest deals (drafts are private to their creator, so they're left out).
+    const recent = [];
+    for await (const t of ctx.db.query("transactions").order("desc")) {
+      if (t.status === "draft") continue;
+      recent.push(t);
+      if (recent.length >= 8) break;
+    }
+    const names = new Map<string, string>();
+    const nameOf = async (id: Doc<"users">["_id"] | undefined) => {
+      if (!id) return null;
+      if (!names.has(id)) names.set(id, (await ctx.db.get(id))?.username ?? "?");
+      return names.get(id)!;
+    };
+
+    const activity = [];
+    for await (const e of ctx.db.query("txEvents").order("desc")) {
+      if (QUIET_EVENTS.has(e.type)) continue;
+      const tx = await txOf(e.txId);
+      if (!tx || tx.status === "draft") continue;
+      activity.push({
+        id: e._id,
+        type: e.type,
+        to: e.toStatus ?? null,
+        actorType: e.actorType,
+        actor: await nameOf(e.actorId),
+        tx: { id: tx._id, ref: tx.ref, title: tx.title },
+        at: e.at,
+      });
+      if (activity.length >= 12) break;
+    }
+
+    return {
+      range: { days, start, end: now },
+      kpis: { current: cur, previous: prev, heldUsdCents },
+      series,
+      pipeline,
+      recent: await Promise.all(
+        recent.map(async (t) => ({
+          id: t._id,
+          ref: t.ref,
+          title: t.title,
+          status: t.status,
+          priceUsdCents: t.priceUsdCents,
+          assetKey: t.assetKey,
+          seller: await nameOf(t.sellerId),
+          buyer: await nameOf(t.buyerId),
+          createdAt: t._creationTime,
+        })),
+      ),
+      activity,
     };
   },
 });

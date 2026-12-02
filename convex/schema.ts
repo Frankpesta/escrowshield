@@ -53,6 +53,10 @@ export default defineSchema({
     bio: v.optional(v.string()),
     status: v.union(v.literal("active"), v.literal("suspended"), v.literal("banned")),
     tier: v.number(), // 0 = no KYC yet, 1–4
+    /** Tier 4 only: limits set by an admin after review (USD, whole dollars). */
+    customLimits: v.optional(v.object({ perTx: v.number(), held: v.number(), monthly: v.number() })),
+    /** Disputes decided against this user (blocks the automatic move to tier 2). */
+    disputesLost: v.optional(v.number()),
     riskScore: v.number(),
     completedCount: v.number(),
     ratingAvg: v.number(),
@@ -209,6 +213,8 @@ export default defineSchema({
     buyerFeeUsdCents: v.number(),
     sellerFeeUsdCents: v.number(),
     currentTermsVersion: v.number(),
+    /** When both sides agreed the terms (counts toward monthly volume limits). */
+    lockedAt: v.optional(v.number()),
     deliveryWindowDays: v.number(),
     deliveryDeadline: v.optional(v.number()),
     swapDetails: v.optional(
@@ -491,6 +497,8 @@ export default defineSchema({
     details: v.optional(v.any()),
     resolved: v.boolean(),
     resolvedBy: v.optional(v.id("users")),
+    resolvedAt: v.optional(v.number()),
+    resolutionNote: v.optional(v.string()),
     at: v.number(),
   })
     .index("by_tx", ["txId"])

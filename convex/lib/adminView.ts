@@ -117,3 +117,11 @@ export function settlementView(s: Doc<"settlements">, asset: Doc<"assets">) {
     paidAt: s.paidAt ?? null,
   };
 }
+
+/** Spec §10: no admin can act on a transaction they're a party to (via a linked personal account). */
+export function assertNotOwnDeal(admin: { admin: Doc<"admins">; user: Doc<"users"> }, tx: Doc<"transactions">) {
+  const mine = new Set<string>([admin.user._id, ...admin.admin.linkedUserIds]);
+  if ((tx.buyerId && mine.has(tx.buyerId)) || (tx.sellerId && mine.has(tx.sellerId))) {
+    fail("OWN_DEAL", "You're a party to this deal, so another admin has to handle it.");
+  }
+}

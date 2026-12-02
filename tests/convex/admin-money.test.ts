@@ -12,6 +12,8 @@ import * as adminTransactions from "../../convex/adminTransactions";
 import * as adminAudit from "../../convex/adminAudit";
 import * as adminReports from "../../convex/adminReports";
 import * as adminSettings from "../../convex/adminSettings";
+import * as adminDisputes from "../../convex/adminDisputes";
+import * as adminRisk from "../../convex/adminRisk";
 
 /** M5 "done when": release, refund, split, underpay → top-up and overpay all work;
  *  marking paid twice is impossible; the audit log has every action. */
@@ -313,8 +315,33 @@ describe("audit log, notes and kill switch", () => {
   });
 });
 
+describe("overview dashboard", () => {
+  it("counts funded volume per day, fees on release, the pipeline and recent activity", async () => {
+    const t = setup();
+    const w = await reportedPayment(t);
+    let d = await w.admin.client.query(api.adminReports.dashboard, { days: 7, tzOffsetMinutes: 60 });
+    expect(d.series).toHaveLength(7);
+    expect(d.kpis.current).toMatchObject({ started: 1, fundedUsdCents: 0 });
+    expect(d.pipeline.find((p) => p.status === "payment_submitted")?.count).toBe(1);
+
+    await w.admin.client.mutation(api.adminPayments.confirm, { txId: w.id, amount: DUE });
+    await deliverAndAccept(t, w, w.id);
+    const { settlementIds } = await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "release", reason: "Buyer accepted delivery." });
+    await w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[0]!, txHash: hash("8") });
+
+    d = await w.admin.client.query(api.adminReports.dashboard, { days: 7, tzOffsetMinutes: 60 });
+    expect(d.kpis.current).toEqual({ started: 1, fundedUsdCents: 150_000, feesUsdCents: 4_875, settled: 1 });
+    expect(d.kpis.previous).toEqual({ started: 0, fundedUsdCents: 0, feesUsdCents: 0, settled: 0 });
+    expect(d.series.at(-1)).toMatchObject({ fundedUsdCents: 150_000, fundedCount: 1 });
+    expect(d.kpis.heldUsdCents).toBe(0);
+    expect(d.recent.map((r) => r.status)).toEqual(["completed"]);
+    expect(d.activity[0]).toMatchObject({ type: "mark_released", actorType: "admin", actor: "boss" });
+    expect(d.activity.some((a) => a.type === "quote")).toBe(false);
+  });
+});
+
 describe("admin-only access", () => {
-  const MODULES = { adminPayments, adminSettlements, adminTransactions, adminAudit, adminReports, adminSettings };
+  const MODULES = { adminPayments, adminSettlements, adminTransactions, adminAudit, adminReports, adminSettings, adminDisputes, adminRisk };
 
   it("rejects ordinary users (even KYC-approved) from every admin function", async () => {
     const t = setup();
@@ -323,6 +350,11 @@ describe("admin-only access", () => {
     const sid = await t.run((ctx) =>
       ctx.db.insert("settlements", { kind: "release", txId: id, assetKey: "USDT_TRON", amount: "1", destination: SELLER_WALLET, reason: "x", status: "pending", createdBy: seller.userId, createdAt: 0 }),
     );
+    const { disputeId, riskId, watchId } = await t.run(async (ctx) => ({
+      disputeId: await ctx.db.insert("disputes", { txId: id, openedBy: buyer.userId, reason: "other", description: "x", status: "open", openedAt: 0 }),
+      riskId: await ctx.db.insert("riskEvents", { txId: id, rule: "shared_ip", severity: "high", resolved: false, at: 0 }),
+      watchId: await ctx.db.insert("watchlist", { address: "Tx", note: "x", addedBy: seller.userId, at: 0 }),
+    }));
     const ARGS: Record<string, Record<string, unknown>> = {
       "adminPayments:queue": {},
       "adminPayments:confirm": { txId: id, amount: "1" },
@@ -341,8 +373,20 @@ describe("admin-only access", () => {
       "adminAudit:actions": {},
       "adminReports:holdings": {},
       "adminReports:overview": {},
+      "adminReports:dashboard": { days: 7, tzOffsetMinutes: 60 },
       "adminSettings:kill": {},
       "adminSettings:setKill": { key: "kill.maintenance", value: true, reason: "reason here" },
+      "adminDisputes:queue": {},
+      "adminDisputes:get": { id: disputeId },
+      "adminDisputes:requestInfo": { id: disputeId, from: "buyer", message: "please send more info" },
+      "adminDisputes:message": { txId: id, body: "hello" },
+      "adminDisputes:decide": { id: disputeId, outcome: "refund", publicReason: "reason here reason here", internalReason: "reason" },
+      "adminRisk:events": { resolved: false },
+      "adminRisk:resolve": { id: riskId, note: "reason here" },
+      "adminRisk:watchlist": {},
+      "adminRisk:addWatch": { address: BUYER_WALLET, note: "note" },
+      "adminRisk:removeWatch": { id: watchId, reason: "reason here" },
+      "adminRisk:setTier": { userId: buyer.userId, tier: 3, reason: "reason here" },
     };
     const anon = t;
     let checked = 0;

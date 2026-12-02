@@ -18,7 +18,11 @@ async function deleteTransaction(ctx: MutationCtx, txId: Id<"transactions">) {
   for (const r of await ctx.db.query("txEvents").withIndex("by_tx_at", (q) => q.eq("txId", txId)).collect()) await ctx.db.delete(r._id);
   for (const r of await ctx.db.query("messages").withIndex("by_tx_at", (q) => q.eq("txId", txId)).collect()) await ctx.db.delete(r._id);
   for (const r of await ctx.db.query("deliveries").withIndex("by_tx", (q) => q.eq("txId", txId)).collect()) await ctx.db.delete(r._id);
-  for (const r of await ctx.db.query("disputes").withIndex("by_tx", (q) => q.eq("txId", txId)).collect()) await ctx.db.delete(r._id);
+  for (const r of await ctx.db.query("disputes").withIndex("by_tx", (q) => q.eq("txId", txId)).collect()) {
+    for (const e of await ctx.db.query("disputeEvidence").withIndex("by_dispute", (q) => q.eq("disputeId", r._id)).collect()) await ctx.db.delete(e._id);
+    await ctx.db.delete(r._id);
+  }
+  for (const r of await ctx.db.query("riskEvents").withIndex("by_tx", (q) => q.eq("txId", txId)).collect()) await ctx.db.delete(r._id);
   for (const r of await ctx.db.query("settlements").withIndex("by_tx_kind", (q) => q.eq("txId", txId)).collect()) await ctx.db.delete(r._id);
   for (const r of await ctx.db.query("holdingsLedger").withIndex("by_tx", (q) => q.eq("txId", txId)).collect()) await ctx.db.delete(r._id);
   for (const r of await ctx.db.query("txNotes").withIndex("by_tx_at", (q) => q.eq("txId", txId)).collect()) await ctx.db.delete(r._id);
@@ -55,6 +59,8 @@ export const removeTestAccounts = internalMutation({
         await ctx.db.delete(k._id);
       }
       for (const n of await ctx.db.query("notifications").withIndex("by_user_at", (q) => q.eq("userId", u._id)).collect()) await ctx.db.delete(n._id);
+      for (const w of await ctx.db.query("payoutWallets").withIndex("by_user", (q) => q.eq("userId", u._id)).collect()) await ctx.db.delete(w._id);
+      for (const r of await ctx.db.query("riskEvents").withIndex("by_user", (q) => q.eq("userId", u._id)).collect()) await ctx.db.delete(r._id);
       await ctx.db.delete(u._id);
     }
     for (const t of await ctx.db.query("authTokens").collect()) if (t.email.endsWith("@example.com")) await ctx.db.delete(t._id);
@@ -98,5 +104,105 @@ export const e2eConfirmPayment = internalMutation({
       patch: { amountReceived: tx.quote.amountDue, deliveryDeadline: Date.now() + tx.deliveryWindowDays * 86_400_000 },
       data: { e2e: true },
     });
+  },
+});
+
+/** E2E / UI checks: turn a test account into an active admin (dev only, @example.com only). */
+export const e2eMakeAdmin = internalMutation({
+  args: { email: v.string() },
+  handler: async (ctx, { email }) => {
+    devOnly();
+    if (!email.endsWith("@example.com")) throw new Error("Test accounts only.");
+    const u = await ctx.db
+      .query("users")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .unique();
+    if (!u) throw new Error("No such user");
+    await ctx.db.patch(u._id, { isAdminAccount: true, emailVerifiedAt: u.emailVerifiedAt ?? Date.now() });
+    const existing = await ctx.db
+      .query("admins")
+      .withIndex("by_userId", (q) => q.eq("userId", u._id))
+      .unique();
+    if (!existing) await ctx.db.insert("admins", { userId: u._id, active: true, ipAllowlist: [], linkedUserIds: [], createdAt: Date.now() });
+  },
+});
+
+/**
+ * UI checks: backdated demo deals between two @example.com users so the admin charts have
+ * something to draw. Events are inserted oldest-first so their order matches their time.
+ */
+export const e2eDemoDeals = internalMutation({
+  args: { sellerEmail: v.string(), buyerEmail: v.string(), count: v.number() },
+  handler: async (ctx, a) => {
+    devOnly();
+    const byEmail = (email: string) =>
+      ctx.db
+        .query("users")
+        .withIndex("by_email", (q) => q.eq("email", email))
+        .unique();
+    const seller = await byEmail(a.sellerEmail);
+    const buyer = await byEmail(a.buyerEmail);
+    if (!seller || !buyer || !seller.email.endsWith("@example.com") || !buyer.email.endsWith("@example.com")) throw new Error("Two @example.com users required.");
+    const DAY = 86_400_000;
+    const now = Date.now();
+    const statuses = ["completed", "completed", "completed", "funded", "delivered", "accepted", "awaiting_payment", "payment_submitted", "pending_acceptance", "disputed"] as const;
+    type Ev = { txId: Id<"transactions">; type: string; from?: string; to?: string; actor: "user" | "admin" | "system"; at: number };
+    const events: Ev[] = [];
+    let seed = 7;
+    const rand = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+    for (let i = 0; i < Math.min(a.count, 80); i++) {
+      const status = statuses[i % statuses.length]!;
+      const startedAt = now - Math.floor(rand() * 55 * DAY) - 2 * DAY;
+      const price = (Math.round(rand() * 40) + 2) * 2_500 * 10;
+      const fee = Math.max(1_000, Math.round(price * 0.0325));
+      const funded = ["completed", "funded", "delivered", "accepted", "disputed"].includes(status);
+      const txId = await ctx.db.insert("transactions", {
+        ref: `ES-D${String(i).padStart(4, "0")}`,
+        status,
+        title: ["example.com domain", "SaaS template", "Newsletter business", "USDT → BTC swap", "Shopify store"][i % 5]!,
+        category: (["domains", "digital_goods", "online_business", "crypto_swap", "online_business"] as const)[i % 5]!,
+        description: "Demo deal for the admin dashboard.",
+        creatorId: seller._id,
+        creatorRole: "seller",
+        buyerId: buyer._id,
+        sellerId: seller._id,
+        priceUsdCents: price,
+        assetKey: "USDT_TRON",
+        feePayer: "buyer",
+        feeUsdCents: fee,
+        buyerFeeUsdCents: fee,
+        sellerFeeUsdCents: 0,
+        currentTermsVersion: 1,
+        deliveryWindowDays: 7,
+        quote: funded || status === "payment_submitted" ? { usdPerUnit: "1", amountDue: String((price + fee) * 10_000), createdAt: startedAt, expiresAt: startedAt + 900_000 } : undefined,
+        amountReceived: funded ? String((price + fee) * 10_000) : undefined,
+        sellerPayoutAddress: "T" + "a".repeat(33),
+        buyerRefundAddress: "T" + "b".repeat(33),
+        lockedAt: status === "pending_acceptance" ? undefined : startedAt,
+        refundDue: false,
+        flags: [],
+        updatedAt: now,
+      });
+      if (status === "disputed") {
+        const disputeId = await ctx.db.insert("disputes", {
+          txId,
+          openedBy: buyer._id,
+          reason: "not_as_described",
+          description: "The site was delivered without the admin login and two plugins are missing.",
+          status: "open",
+          openedAt: now - DAY,
+        });
+        await ctx.db.insert("disputeEvidence", { disputeId, submittedBy: seller._id, submitterType: "user", text: "All files were in the zip. The plugins were never part of the listing.", attachmentIds: [], at: now - 12 * 3_600_000 });
+      }
+      if (i === 3) await ctx.db.insert("riskEvents", { txId, rule: "shared_ip", severity: "high", details: { ips: ["203.0.113.7"] }, resolved: false, at: now - 3_600_000 });
+      events.push({ txId, type: "send", to: "pending_acceptance", actor: "user", at: startedAt });
+      if (funded) events.push({ txId, type: "payment_confirmed", from: "payment_submitted", to: "funded", actor: "admin", at: startedAt + Math.floor(rand() * 2 * DAY) + 3_600_000 });
+      if (status === "completed") events.push({ txId, type: "mark_released", from: "accepted", to: "completed", actor: "admin", at: Math.min(now - 60_000, startedAt + 2 * DAY + Math.floor(rand() * 3 * DAY)) });
+    }
+    events.sort((x, y) => x.at - y.at);
+    for (const e of events) {
+      await ctx.db.insert("txEvents", { txId: e.txId, type: e.type, fromStatus: e.from as never, toStatus: e.to as never, actorType: e.actor, actorId: e.actor === "user" ? seller._id : undefined, at: e.at });
+    }
+    return { deals: Math.min(a.count, 80), events: events.length };
   },
 });

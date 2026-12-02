@@ -12,6 +12,8 @@ import * as paymentsMod from "../../convex/payments";
 import * as deliveriesMod from "../../convex/deliveries";
 import * as messagesMod from "../../convex/messages";
 import * as attachmentsMod from "../../convex/attachments";
+import * as walletsMod from "../../convex/wallets";
+import * as disputesMod from "../../convex/disputes";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -331,9 +333,11 @@ describe("transition table", () => {
   });
 
   it("only admins move money states", () => {
-    for (const name of ["payment_confirmed", "mark_released", "mark_refunded", "hold", "release_hold"] as const) {
+    for (const name of ["payment_confirmed", "mark_released", "mark_refunded", "release_hold"] as const) {
       expect(TRANSITIONS[name].actors).toEqual(["admin"]);
     }
+    // Holds can also be placed automatically by a high-risk flag, never by a party.
+    expect(TRANSITIONS.hold.actors).toEqual(["admin", "system"]);
   });
 });
 
@@ -346,6 +350,8 @@ describe("KYC gate on every deal function", () => {
     deliveries: deliveriesMod,
     messages: messagesMod,
     attachments: attachmentsMod,
+    wallets: walletsMod,
+    disputes: disputesMod,
   };
   /** Deliberately open to signed-in users without KYC. */
   const EXEMPT = new Set(["invites:preview", "transactions:needsActionCount"]);
@@ -358,6 +364,7 @@ describe("KYC gate on every deal function", () => {
     const fakeAtt = await t.run((ctx) =>
       ctx.db.insert("attachments", { txId: id, uploaderId: seller.userId, storageId: sid, fileName: "x", mime: "text/plain", size: 1, purpose: "chat", at: 0 }),
     );
+    const walletId = await t.run((ctx) => ctx.db.insert("payoutWallets", { userId: seller.userId, assetKey: "USDT_TRON", address: SELLER_WALLET, label: "x", status: "active" }));
     const terms = termsOf(baseDraft);
     const ARGS: Record<string, Record<string, unknown>> = {
       "transactions:saveDraft": { role: "buyer" },
@@ -385,6 +392,12 @@ describe("KYC gate on every deal function", () => {
       "messages:markRead": { txId: id },
       "attachments:generateUploadUrl": { txId: id },
       "attachments:register": { txId: id, storageId: sid, fileName: "x", purpose: "chat" },
+      "wallets:list": {},
+      "wallets:add": { assetKey: "USDT_TRON", address: SELLER_WALLET, label: "x" },
+      "wallets:remove": { id: walletId },
+      "disputes:forTx": { txId: id },
+      "disputes:addEvidence": { txId: id, text: "evidence", attachmentIds: [] },
+      "disputes:mine": {},
     };
     void fakeAtt;
 

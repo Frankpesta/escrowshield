@@ -3,12 +3,13 @@ import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { fail, requireAdmin } from "./lib/auth";
 import { audit, requireReason } from "./lib/audit";
-import { explorerAddress, explorerTx, loadAsset, loadTx, parseAdminAmount, userBrief } from "./lib/adminView";
+import { assertNotOwnDeal, explorerAddress, explorerTx, loadAsset, loadTx, parseAdminAmount, userBrief } from "./lib/adminView";
 import { formatUnits } from "./lib/money";
 import { notifyUser } from "./lib/notify";
 import { getSetting } from "./lib/settings";
 import { overpayment } from "./lib/settlement";
 import { applyTransition } from "./lib/transitions";
+import { holdIfHighRisk, raiseRisk } from "./lib/risk";
 
 /**
  * Payment confirmation queue (plan M5). The buyer reported a payment with a tx hash; an
@@ -81,6 +82,7 @@ export const confirm = mutation({
   handler: async (ctx, a) => {
     const admin = await requireAdmin(ctx);
     const tx = await loadTx(ctx, a.txId);
+    assertNotOwnDeal(admin, tx);
     if (tx.status !== "payment_submitted") fail("INVALID_STATE", "This payment has already been handled.");
     if (!tx.quote || !tx.paymentTxHash) fail("INVALID_STATE", "There's no reported payment to confirm.");
     const asset = await loadAsset(ctx, tx.assetKey);
@@ -111,6 +113,9 @@ export const confirm = mutation({
         patch: { amountReceived: total.toString(), deliveryDeadline: now + tx.deliveryWindowDays * DAY, flags },
         data: { received: units.toString(), totalReceived: total.toString(), overpaid: over > 0n ? over.toString() : undefined },
       });
+      if (over > 0n) await raiseRisk(ctx, "overpayment", { txId: tx._id }, { excess: over.toString() });
+      if (before > 0n) await raiseRisk(ctx, "partial_deposits", { txId: tx._id }, { deposits: "2+" });
+      await holdIfHighRisk(ctx, tx._id);
       await audit(ctx, admin, {
         action: "payment.confirm",
         entityType: "transaction",
@@ -172,6 +177,7 @@ export const notFound = mutation({
     const admin = await requireAdmin(ctx);
     const reason = requireReason(a.reason);
     const tx = await loadTx(ctx, a.txId);
+    assertNotOwnDeal(admin, tx);
     if (tx.status !== "payment_submitted") fail("INVALID_STATE", "This payment has already been handled.");
     const now = Date.now();
     const isTopup = BigInt(tx.amountReceived ?? "0") > 0n;

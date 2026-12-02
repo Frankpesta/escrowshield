@@ -9,8 +9,10 @@
  */
 
 import type * as adminAudit from "../adminAudit.js";
+import type * as adminDisputes from "../adminDisputes.js";
 import type * as adminPayments from "../adminPayments.js";
 import type * as adminReports from "../adminReports.js";
+import type * as adminRisk from "../adminRisk.js";
 import type * as adminSettings from "../adminSettings.js";
 import type * as adminSettlements from "../adminSettlements.js";
 import type * as adminTransactions from "../adminTransactions.js";
@@ -22,6 +24,7 @@ import type * as content from "../content.js";
 import type * as crons from "../crons.js";
 import type * as deliveries from "../deliveries.js";
 import type * as devTools from "../devTools.js";
+import type * as disputes from "../disputes.js";
 import type * as email from "../email.js";
 import type * as fees from "../fees.js";
 import type * as http from "../http.js";
@@ -40,11 +43,13 @@ import type * as lib_money from "../lib/money.js";
 import type * as lib_notify from "../lib/notify.js";
 import type * as lib_priceSources from "../lib/priceSources.js";
 import type * as lib_quote from "../lib/quote.js";
+import type * as lib_risk from "../lib/risk.js";
 import type * as lib_settings from "../lib/settings.js";
 import type * as lib_settlement from "../lib/settlement.js";
 import type * as lib_settlementStore from "../lib/settlementStore.js";
 import type * as lib_terms from "../lib/terms.js";
 import type * as lib_throttle from "../lib/throttle.js";
+import type * as lib_tiers from "../lib/tiers.js";
 import type * as lib_transitions from "../lib/transitions.js";
 import type * as lib_txAccess from "../lib/txAccess.js";
 import type * as lib_txRules from "../lib/txRules.js";
@@ -58,9 +63,11 @@ import type * as seed from "../seed.js";
 import type * as seedContent from "../seedContent.js";
 import type * as support from "../support.js";
 import type * as terms from "../terms.js";
+import type * as tiers from "../tiers.js";
 import type * as timers from "../timers.js";
 import type * as transactions from "../transactions.js";
 import type * as users from "../users.js";
+import type * as wallets from "../wallets.js";
 
 import type {
   ApiFromModules,
@@ -70,8 +77,10 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   adminAudit: typeof adminAudit;
+  adminDisputes: typeof adminDisputes;
   adminPayments: typeof adminPayments;
   adminReports: typeof adminReports;
+  adminRisk: typeof adminRisk;
   adminSettings: typeof adminSettings;
   adminSettlements: typeof adminSettlements;
   adminTransactions: typeof adminTransactions;
@@ -83,6 +92,7 @@ declare const fullApi: ApiFromModules<{
   crons: typeof crons;
   deliveries: typeof deliveries;
   devTools: typeof devTools;
+  disputes: typeof disputes;
   email: typeof email;
   fees: typeof fees;
   http: typeof http;
@@ -101,11 +111,13 @@ declare const fullApi: ApiFromModules<{
   "lib/notify": typeof lib_notify;
   "lib/priceSources": typeof lib_priceSources;
   "lib/quote": typeof lib_quote;
+  "lib/risk": typeof lib_risk;
   "lib/settings": typeof lib_settings;
   "lib/settlement": typeof lib_settlement;
   "lib/settlementStore": typeof lib_settlementStore;
   "lib/terms": typeof lib_terms;
   "lib/throttle": typeof lib_throttle;
+  "lib/tiers": typeof lib_tiers;
   "lib/transitions": typeof lib_transitions;
   "lib/txAccess": typeof lib_txAccess;
   "lib/txRules": typeof lib_txRules;
@@ -119,9 +131,11 @@ declare const fullApi: ApiFromModules<{
   seedContent: typeof seedContent;
   support: typeof support;
   terms: typeof terms;
+  tiers: typeof tiers;
   timers: typeof timers;
   transactions: typeof transactions;
   users: typeof users;
+  wallets: typeof wallets;
 }>;
 
 /**

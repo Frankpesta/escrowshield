@@ -170,6 +170,19 @@ function DetailView({ d }: { d: Detail }) {
         </div>
 
         <div className="space-y-6">
+          {d.risks.length > 0 && (
+            <Card title="Risk flags" actions={<Link href="/admin/risk" className="text-sm font-medium text-emerald-700 hover:underline">Risk page</Link>}>
+              <ul className="space-y-2 text-sm">
+                {d.risks.map((r) => (
+                  <li key={r.id} className="flex items-center justify-between gap-2">
+                    <span className={r.resolved ? "text-muted-foreground line-through" : "text-navy-900"}>{r.rule.replace(/_/g, " ")}</span>
+                    <Tag tone={r.resolved ? "neutral" : r.severity === "high" ? "danger" : r.severity === "medium" ? "warning" : "info"}>{r.resolved ? "resolved" : r.severity}</Tag>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
           <Notes txId={d.id} notes={d.notes} />
 
           <Card title="Parties">
@@ -187,6 +200,7 @@ function DetailView({ d }: { d: Detail }) {
                         <p className="text-muted-foreground">
                           KYC {u.kycStatus} · tier {u.tier} · {u.status} · {u.completedCount} completed
                         </p>
+                        {u.kycStatus === "approved" && <TierControl userId={u.id} username={u.username} tier={u.tier} />}
                       </>
                     ) : (
                       <p className="text-muted-foreground">Not joined{role === "buyer" && d.inviteEmail ? ` (invited ${d.inviteEmail})` : ""}</p>
@@ -232,7 +246,16 @@ function DetailView({ d }: { d: Detail }) {
           )}
 
           {d.disputes.length > 0 && (
-            <Card title="Disputes">
+            <Card
+              title="Disputes"
+              actions={
+                d.disputeId && (
+                  <Link href={`/admin/disputes/view?id=${d.disputeId}`} className="text-sm font-medium text-emerald-700 hover:underline">
+                    Open workspace
+                  </Link>
+                )
+              }
+            >
               {d.disputes.map((x, i) => (
                 <div key={i} className="space-y-1 text-sm">
                   <p className="font-medium">
@@ -303,5 +326,38 @@ function Notes({ txId, notes }: { txId: Id<"transactions">; notes: Detail["notes
         </ul>
       )}
     </Card>
+  );
+}
+
+function TierControl({ userId, username, tier }: { userId: Id<"users">; username: string; tier: number }) {
+  const setTier = useMutation(api.adminRisk.setTier);
+  return (
+    <FormDialog
+      trigger={
+        <button type="button" className="mt-1 text-xs font-medium text-emerald-700 hover:underline">
+          Change tier
+        </button>
+      }
+      title={`Change the tier of @${username}`}
+      description="Tiers 1–3 use the standard limits. Tier 4 needs custom limits in whole US dollars (per deal ≤ held ≤ monthly)."
+      fields={[
+        { name: "tier", label: "Tier (1–4)", defaultValue: String(tier), inputMode: "decimal" },
+        { name: "perTx", label: "Tier 4: per deal (USD)", optional: true, inputMode: "decimal" },
+        { name: "held", label: "Tier 4: held at once (USD)", optional: true, inputMode: "decimal" },
+        { name: "monthly", label: "Tier 4: 30-day volume (USD)", optional: true, inputMode: "decimal" },
+        { name: "reason", label: "Reason", kind: "textarea" },
+      ]}
+      submitLabel="Save tier"
+      success="Tier updated"
+      onSubmit={(v) => {
+        const t = Number(v.tier);
+        return setTier({
+          userId,
+          tier: t,
+          reason: v.reason!,
+          customLimits: t === 4 ? { perTx: Number(v.perTx), held: Number(v.held), monthly: Number(v.monthly) } : undefined,
+        });
+      }}
+    />
   );
 }

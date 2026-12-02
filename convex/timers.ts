@@ -1,6 +1,6 @@
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
-import { applyTransition } from "./lib/transitions";
+import { applyTransition, logEvent } from "./lib/transitions";
 import { notifyUser } from "./lib/notify";
 
 /**
@@ -131,6 +131,27 @@ export const sweep = internalMutation({
         if (sent) reminders++;
       }
     }
-    return { expired, reminders };
+    // Dispute responses past their deadline go back to the admin, who may decide on the evidence so far.
+    let overdue = 0;
+    for (const status of ["awaiting_buyer", "awaiting_seller"] as const) {
+      const rows = await ctx.db
+        .query("disputes")
+        .withIndex("by_status", (q) => q.eq("status", status))
+        .take(BATCH);
+      for (const d of rows) {
+        if (!d.responseDeadline || d.responseDeadline >= now) continue;
+        await ctx.db.patch(d._id, { status: "open" });
+        await logEvent(ctx, d.txId, "dispute_response_overdue", { actor: "system" }, { from: status.replace("awaiting_", "") });
+        const tx = await ctx.db.get(d.txId);
+        await notifyUser(ctx, status === "awaiting_buyer" ? tx?.buyerId : tx?.sellerId, {
+          type: "dispute_overdue",
+          title: `Response deadline passed: ${tx?.title ?? "your dispute"}`,
+          body: "We didn't receive your response in time. Our team may now decide on the evidence submitted so far. You can still add evidence until a decision is made.",
+          txId: d.txId,
+        });
+        overdue++;
+      }
+    }
+    return { expired, reminders, overdue };
   },
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SavedWalletPicker } from "@/components/app/wallets/saved-wallet-picker";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
@@ -412,6 +413,13 @@ function Wizard({ initial, draftId: initialDraftId }: { initial: Form; draftId: 
                     ? `Your ${asset?.symbol ?? "crypto"} wallet on ${asset?.network ?? "the chosen network"}. It locks into the deal once both sides agree.`
                     : `Your own ${asset?.symbol ?? "crypto"} wallet on ${asset?.network ?? "the chosen network"}, used only if the deal is refunded. Not an exchange deposit address.`}
                 </p>
+                <div className="mt-3">
+                  <SavedWalletPicker
+                    assetKey={form.assetKey || undefined}
+                    value={form.myAddress}
+                    onPick={(addr, memo) => setForm((f) => ({ ...f, myAddress: addr, myMemo: memo }))}
+                  />
+                </div>
                 <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
                   <TextField id="myAddress" label="Wallet address" value={form.myAddress} onChange={(v) => set("myAddress", v.trim())} mono />
                   <TextField id="myMemo" label={asset?.memoRequired ? "Memo / tag" : "Memo / tag (optional)"} value={form.myMemo} onChange={(v) => set("myMemo", v)} mono />

@@ -13,7 +13,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { cn } from "@/lib/utils";
 import { APP_NAV } from "./nav-config";
 import { SidebarNav, isActive } from "./sidebar-nav";
-import { UserMenu } from "./user-menu";
+import { SignOutButton, UserMenu } from "./user-menu";
 import { KycGate } from "@/components/app/kyc/kyc-gate";
 
 type Me = NonNullable<ReturnType<typeof useAuthedQuery<typeof api.users.me>>>;
@@ -22,7 +22,7 @@ function TierCard({ me }: { me: Me }) {
   const verified = me.kycStatus === "approved";
   return (
     <Link
-      href={verified ? "/app/settings?tab=limits" : "/app/verification"}
+      href={verified ? "/app/limits" : "/app/verification"}
       className="block rounded-xl border border-sidebar-border bg-navy-950/40 p-3 text-xs text-sidebar-foreground hover:bg-sidebar-accent/50"
     >
       <div className="flex items-center gap-2 font-medium text-white">
@@ -53,6 +53,7 @@ function SidebarContents({ me, badge }: { me: Me | null | undefined; badge?: num
         <SidebarNav items={APP_NAV} root="/app" badges={{ needsAction: badge }} />
       </nav>
       {me && <TierCard me={me} />}
+      <SignOutButton />
     </div>
   );
 }

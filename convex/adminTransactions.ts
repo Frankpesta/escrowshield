@@ -3,10 +3,11 @@ import { mutation, query } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { fail, requireAdmin } from "./lib/auth";
 import { audit, requireReason } from "./lib/audit";
-import { explorerAddress, explorerTx, loadAsset, loadTx, previewPlans, settleContext, settleKindsFor, settlementView, userBrief } from "./lib/adminView";
+import { assertNotOwnDeal, explorerAddress, explorerTx, loadAsset, loadTx, previewPlans, settleContext, settleKindsFor, settlementView, userBrief } from "./lib/adminView";
 import { formatUnits } from "./lib/money";
 import { notifyUser } from "./lib/notify";
 import { settlementsOf } from "./lib/settlementStore";
+import { openHighRisk } from "./lib/risk";
 import { applyTransition, canTransition, type TxStatus } from "./lib/transitions";
 import { txStatus } from "./schema";
 
@@ -81,7 +82,7 @@ export const get = query({
     const tx = await ctx.db.get(id);
     if (!tx) return null;
     const asset = await loadAsset(ctx, tx.assetKey);
-    const [events, versions, deliveries, disputes, settlements, ledger, notes] = await Promise.all([
+    const [events, versions, deliveries, disputes, settlements, ledger, notes, risks] = await Promise.all([
       ctx.db.query("txEvents").withIndex("by_tx_at", (q) => q.eq("txId", id)).collect(),
       ctx.db.query("termsVersions").withIndex("by_tx_version", (q) => q.eq("txId", id)).collect(),
       ctx.db.query("deliveries").withIndex("by_tx", (q) => q.eq("txId", id)).collect(),
@@ -89,6 +90,7 @@ export const get = query({
       settlementsOf(ctx, id),
       ctx.db.query("holdingsLedger").withIndex("by_tx", (q) => q.eq("txId", id)).collect(),
       ctx.db.query("txNotes").withIndex("by_tx_at", (q) => q.eq("txId", id)).collect(),
+      ctx.db.query("riskEvents").withIndex("by_tx", (q) => q.eq("txId", id)).collect(),
     ]);
     const names = new Map<string, string>();
     const nameOf = async (uid: Id<"users"> | undefined) => {
@@ -164,6 +166,8 @@ export const get = query({
       preview: c && !open.length ? previewPlans(tx, c) : {},
       settlements: await Promise.all(settlements.map(async (s) => ({ ...settlementView(s, asset), paidBy: await nameOf(s.paidBy), createdBy: await nameOf(s.createdBy) }))),
       ledger: ledger.map((l) => ({ id: l._id, direction: l.direction, amount: formatUnits(l.amount, asset.decimals), refType: l.refType, refId: l.refId ?? null, note: l.note ?? null, at: l.at })),
+      risks: risks.map((r) => ({ id: r._id, rule: r.rule, severity: r.severity, resolved: r.resolved, details: r.details ?? null, at: r.at })),
+      disputeId: disputes.at(-1)?._id ?? null,
       notes: await Promise.all(notes.map(async (n) => ({ id: n._id, body: n.body, by: await nameOf(n.authorId), at: n.at }))),
       versions: await Promise.all(
         versions.map(async (x) => ({
@@ -230,6 +234,7 @@ export const hold = mutation({
     const admin = await requireAdmin(ctx);
     const reason = requireReason(a.reason);
     const tx = await loadTx(ctx, a.txId);
+    assertNotOwnDeal(admin, tx);
     await applyTransition(ctx, tx, "hold", { actor: "admin", userId: admin.user._id }, { patch: { holdReason: reason }, data: { reason } });
     await audit(ctx, admin, { action: "tx.hold", entityType: "transaction", entityId: tx._id, before: { status: tx.status }, after: { status: "on_hold" }, reason });
     for (const id of [tx.buyerId, tx.sellerId]) {
@@ -249,6 +254,8 @@ export const releaseHold = mutation({
     const admin = await requireAdmin(ctx);
     const reason = requireReason(a.reason);
     const tx = await loadTx(ctx, a.txId);
+    assertNotOwnDeal(admin, tx);
+    if ((await openHighRisk(ctx, tx._id)).length) fail("RISK_OPEN", "Clear this deal's high-risk flags on the Risk page before releasing the hold.");
     const back = tx.statusBeforeHold as TxStatus | undefined;
     await applyTransition(ctx, tx, "release_hold", { actor: "admin", userId: admin.user._id }, { patch: { holdReason: undefined }, data: { reason } });
     await audit(ctx, admin, { action: "tx.release_hold", entityType: "transaction", entityId: tx._id, before: { status: "on_hold" }, after: { status: back }, reason });

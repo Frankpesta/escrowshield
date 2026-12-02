@@ -7,6 +7,7 @@ import { requireParty, type PartyCtx } from "./lib/txAccess";
 import { notifyUser } from "./lib/notify";
 import { assertNotMaintenance } from "./lib/settings";
 import { cancelPending, settlementsOf } from "./lib/settlementStore";
+import { checkCancellations } from "./lib/risk";
 import { isValidTxHash, TX_LIMITS } from "./lib/txRules";
 
 async function checkAttachments(ctx: MutationCtx, p: PartyCtx, ids: Id<"attachments">[], purpose: "delivery_proof" | "evidence") {
@@ -30,6 +31,8 @@ export const markDelivered = mutation({
     const p = await requireParty(ctx, a.txId);
     await assertNotMaintenance(ctx);
     if (p.role !== "seller") fail("FORBIDDEN", "Only the seller delivers.");
+    // The buyer already cancelled for a missed delivery window; the refund is queued.
+    if (p.tx.cancelRequest) fail("CANCELLED_BY_BUYER", "The buyer cancelled after your delivery window ended, so this deal is being refunded. Contact support if you think that's wrong.");
     const notes = a.notes.trim();
     if (notes.length < TX_LIMITS.deliveryNotes.min || notes.length > TX_LIMITS.deliveryNotes.max) {
       fail("INVALID", "Describe what you delivered and how the buyer can check it (5–5,000 characters).");
@@ -125,6 +128,7 @@ export const requestCancel = mutation({
     const now = Date.now();
     await ctx.db.patch(p.tx._id, { cancelRequest: { by: p.user._id, at: now, reason }, refundDue: true, updatedAt: now });
     await logEvent(ctx, p.tx._id, "cancel_requested", { actor: "user", userId: p.user._id }, { reason });
+    await checkCancellations(ctx, { ...p.tx, cancelRequest: { by: p.user._id, at: now, reason } });
     await notifyUser(ctx, p.otherId, {
       type: "cancel_requested",
       title: `Buyer cancelled: ${p.tx.title}`,

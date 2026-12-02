@@ -50,7 +50,8 @@ export const TRANSITIONS: Record<TransitionName, Rule> = {
   deliver: { from: ["funded"], to: "delivered", actors: ["seller"] },
   accept_delivery: { from: ["delivered"], to: "accepted", actors: ["buyer"] },
   dispute: { from: ["funded", "delivered", "accepted"], to: "disputed", actors: ["party"] },
-  hold: { from: ["funded", "delivered", "accepted", "disputed"], to: "on_hold", actors: ["admin"] },
+  // "system": automatic hold when a high-risk flag is raised on a deal holding money.
+  hold: { from: ["funded", "delivered", "accepted", "disputed"], to: "on_hold", actors: ["admin", "system"] },
   release_hold: { from: ["on_hold"], to: "previous", actors: ["admin"] },
   mark_released: { from: ["accepted", "disputed"], to: "completed", actors: ["admin"] },
   mark_refunded: { from: ["funded", "delivered", "disputed", "underpaid"], to: "refunded", actors: ["admin"] },

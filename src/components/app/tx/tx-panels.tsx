@@ -24,6 +24,8 @@ import { cn } from "@/lib/utils";
 import { Countdown, CopyButton, MonoValue, useNow } from "./bits";
 import { checkTxFile, useTxUpload } from "./use-tx-upload";
 import { CounterDialog, DeclineDialog, AcceptDeliveryDialog } from "./tx-dialogs";
+import { SavedWalletPicker } from "@/components/app/wallets/saved-wallet-picker";
+import { DisputeThread } from "./dispute-thread";
 
 export type Detail = NonNullable<FunctionReturnType<typeof api.transactions.get>>;
 
@@ -109,6 +111,17 @@ export function ContextPanel({ d }: { d: Detail }) {
         </Panel>
       );
     case "funded":
+      if (d.cancelRequest) {
+        return (
+          <Panel tone="warning" icon={AlertTriangle} title="Cancelled after the delivery window">
+            <p>
+              {d.cancelRequest.byMe
+                ? "You cancelled because the delivery window ended. Our team will refund your payment to your locked refund wallet."
+                : "The buyer cancelled because your delivery window ended. Our team will refund the buyer, so you can no longer deliver."}
+            </p>
+          </Panel>
+        );
+      }
       return d.role === "seller" ? <DeliveryForm d={d} /> : <BuyerFunded d={d} />;
     case "delivered":
       return <DeliveredPanel d={d} />;
@@ -119,12 +132,7 @@ export function ContextPanel({ d }: { d: Detail }) {
         </Panel>
       );
     case "disputed":
-      return (
-        <Panel tone="danger" icon={AlertTriangle} title="In dispute">
-          <p>{d.dispute?.byMe ? "You opened a dispute." : `@${d.other?.username} opened a dispute.`} The funds stay locked while our team reviews both sides. We&apos;ll contact you here and by email.</p>
-          {d.dispute && <p className="mt-2 rounded-lg bg-white p-3 text-slate-700">&ldquo;{d.dispute.description}&rdquo;</p>}
-        </Panel>
-      );
+      return <DisputeThread txId={d.id as Id<"transactions">} />;
     case "on_hold":
       return (
         <Panel tone="warning" icon={Clock} title="On hold">
@@ -197,6 +205,14 @@ function AddressFields({ d, address, setAddress, memo, setMemo, recv, setRecv }:
       <p className="text-sm font-medium text-navy-900">
         {d.role === "seller" ? "Your payout wallet" : "Your refund wallet"} · {d.asset?.symbol} on {d.asset?.network}
       </p>
+      <SavedWalletPicker
+        assetKey={d.asset?.key}
+        value={address}
+        onPick={(addr, m) => {
+          setAddress(addr);
+          setMemo(m);
+        }}
+      />
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_160px]">
         <div className="space-y-1">
           <Label htmlFor="addr">Address</Label>

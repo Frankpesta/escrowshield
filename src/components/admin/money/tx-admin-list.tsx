@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ChevronRight, Search } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
@@ -16,7 +17,8 @@ import { Card, Empty, Loading, PageHeader, Tag, usd } from "./shared";
 const PAGE = 50;
 
 export function TxAdminList() {
-  const [status, setStatus] = useState<TxStatus | "">("");
+  const initial = useSearchParams().get("status");
+  const [status, setStatus] = useState<TxStatus | "">(initial && initial in STATUS_META ? (initial as TxStatus) : "");
   const [input, setInput] = useState("");
   const [search, setSearch] = useState("");
   const [flagged, setFlagged] = useState(false);

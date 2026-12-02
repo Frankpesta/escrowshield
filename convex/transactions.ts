@@ -12,6 +12,7 @@ import { isValidAddress, TX_LIMITS } from "./lib/txRules";
 import { EMAIL_RE } from "./lib/constants";
 import { normalizeEmail, normalizeUsername } from "./lib/validation";
 import { getSetting } from "./lib/settings";
+import { assertWithinPerDeal } from "./lib/tiers";
 import { formatUsd } from "./lib/money";
 import { category } from "./schema";
 
@@ -149,6 +150,7 @@ export const send = mutation({
     if (!tx || tx.creatorId !== user._id) fail("NOT_FOUND", "Draft not found.");
     const terms = normalizeTerms(snapshotOf(tx));
     const { asset, fees } = await checkTerms(ctx, terms);
+    await assertWithinPerDeal(ctx, user, terms.priceUsdCents);
     const role = tx.creatorRole;
 
     const myAddress = role === "seller" ? tx.sellerPayoutAddress : tx.buyerRefundAddress;

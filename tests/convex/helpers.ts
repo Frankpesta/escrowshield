@@ -14,7 +14,7 @@ type KycStatus = "none" | "pending" | "approved" | "rejected";
 /** Insert a user with an active session; returns a client acting as them. */
 export async function makeUser(
   t: T,
-  opts: { username: string; kycStatus?: KycStatus; emailVerified?: boolean; admin?: boolean; status?: "active" | "suspended" },
+  opts: { username: string; kycStatus?: KycStatus; emailVerified?: boolean; admin?: boolean; status?: "active" | "suspended"; tier?: number },
 ) {
   const now = Date.now();
   const { userId, sessionId } = await t.run(async (ctx) => {
@@ -23,7 +23,8 @@ export async function makeUser(
       emailVerifiedAt: opts.emailVerified === false ? undefined : now,
       username: opts.username,
       status: opts.status ?? "active",
-      tier: 0,
+      // KYC approval grants tier 1; tests default approved users to tier 2 so typical deal sizes fit.
+      tier: opts.tier ?? (opts.kycStatus === "approved" ? 2 : 0),
       riskScore: 0,
       completedCount: 0,
       ratingAvg: 0,

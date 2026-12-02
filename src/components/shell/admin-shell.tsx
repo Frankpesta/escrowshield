@@ -10,7 +10,7 @@ import { Logo } from "@/components/brand/logo";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ADMIN_NAV } from "./nav-config";
 import { SidebarNav } from "./sidebar-nav";
-import { UserMenu } from "./user-menu";
+import { SignOutButton, UserMenu } from "./user-menu";
 
 function AdminSidebar() {
   const o = useAuthedQuery(api.adminReports.overview);
@@ -29,6 +29,7 @@ function AdminSidebar() {
           </div>
         ))}
       </nav>
+      <SignOutButton kind="admin" />
     </div>
   );
 }
