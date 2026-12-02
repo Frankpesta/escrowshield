@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { KeepNextLink } from "@/components/auth/keep-next-link";
+import { Suspense } from "react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { SignupForm } from "@/components/auth/signup-form";
 
@@ -13,13 +14,17 @@ export default function SignupPage() {
       footer={
         <>
           Already have an account?{" "}
-          <Link href="/login" className="font-medium text-emerald-700 hover:underline">
-            Log in
-          </Link>
+          <Suspense fallback={<span>Log in</span>}>
+            <KeepNextLink href="/login" className="font-medium text-emerald-700 hover:underline">
+              Log in
+            </KeepNextLink>
+          </Suspense>
         </>
       }
     >
-      <SignupForm />
+      <Suspense>
+        <SignupForm />
+      </Suspense>
     </AuthShell>
   );
 }

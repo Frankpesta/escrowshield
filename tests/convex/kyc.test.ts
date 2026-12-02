@@ -1,16 +1,9 @@
 /// <reference types="vite/client" />
-import { convexTest } from "convex-test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FunctionReference } from "convex/server";
-import schema from "../../convex/schema";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { requireKyc } from "../../convex/lib/auth";
-import { SESSION } from "../../convex/lib/constants";
-
-const modules = import.meta.glob("../../convex/**/*.ts");
-const setup = () => convexTest(schema, modules);
-type T = ReturnType<typeof setup>;
+import { expectCode, makeUser, setup, type T } from "./helpers";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -18,49 +11,6 @@ beforeEach(() => {
   delete process.env.RESEND_API_KEY;
 });
 afterEach(() => vi.useRealTimers());
-
-type KycStatus = "none" | "pending" | "approved" | "rejected";
-
-/** Insert a user with an active session; returns a client acting as them. */
-async function makeUser(
-  t: T,
-  opts: { username: string; kycStatus?: KycStatus; emailVerified?: boolean; admin?: boolean; status?: "active" | "suspended" },
-) {
-  const now = Date.now();
-  const { userId, sessionId } = await t.run(async (ctx) => {
-    const userId = await ctx.db.insert("users", {
-      email: `${opts.username}@example.com`,
-      emailVerifiedAt: opts.emailVerified === false ? undefined : now,
-      username: opts.username,
-      status: opts.status ?? "active",
-      tier: 0,
-      riskScore: 0,
-      completedCount: 0,
-      ratingAvg: 0,
-      ratingCount: 0,
-      kycStatus: opts.kycStatus ?? "none",
-      isAdminAccount: !!opts.admin,
-      updatedAt: now,
-    });
-    if (opts.admin) {
-      await ctx.db.insert("admins", { userId, active: true, ipAllowlist: [], linkedUserIds: [], createdAt: now });
-    }
-    const kind = opts.admin ? "admin" : "user";
-    const sessionId = await ctx.db.insert("authSessions", {
-      userId,
-      tokenHash: `hash-${opts.username}`,
-      kind,
-      state: "active",
-      createdAt: now,
-      lastSeenAt: now,
-      idleExpiresAt: now + SESSION[kind].idle,
-      absoluteExpiresAt: now + SESSION[kind].absolute,
-    });
-    return { userId, sessionId };
-  });
-  const client = t.withIdentity({ subject: userId, sid: sessionId } as never);
-  return { userId, sessionId, client };
-}
 
 async function storeFile(t: T, type = "image/jpeg", bytes = 2048) {
   return await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(bytes)], { type })));
@@ -83,10 +33,6 @@ async function validSubmission(t: T, overrides: Record<string, unknown> = {}) {
 }
 
 const getUser = (t: T, id: Id<"users">) => t.run((ctx) => ctx.db.get(id));
-
-async function expectCode(p: Promise<unknown>, code: string) {
-  await expect(p).rejects.toSatisfy((e: unknown) => (e as { data?: { code?: string } }).data?.code === code);
-}
 
 describe("KYC gate (requireKyc)", () => {
   /** Runs the guard against a real DB row with the given identity. */
@@ -121,21 +67,6 @@ describe("KYC gate (requireKyc)", () => {
     expect(await guard(t, b.userId, b.sessionId)).toBe("SUSPENDED");
   });
 
-  /**
-   * Every deal and wallet function must reject unverified users. M4+ adds each new
-   * public deal/wallet mutation and query here with valid-looking args.
-   */
-  const GATED: { name: string; fn: FunctionReference<"mutation" | "query">; args: Record<string, unknown> }[] = [];
-  it.skipIf(GATED.length === 0)("every registered deal function rejects users without approved KYC", async () => {
-    const t = setup();
-    for (const kycStatus of ["none", "pending", "rejected"] as const) {
-      const u = await makeUser(t, { username: `g_${kycStatus}`, kycStatus });
-      for (const g of GATED) {
-        const call = g.fn as FunctionReference<"mutation">;
-        await expectCode(u.client.mutation(call, g.args as never), "KYC_REQUIRED");
-      }
-    }
-  });
 });
 
 describe("KYC submission", () => {

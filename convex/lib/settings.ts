@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import type { QueryCtx } from "../_generated/server";
 
 /** Platform settings with defaults (§3 timers, §10 tiers). Stored per key in `settings`. */
@@ -31,4 +32,11 @@ export async function getSetting<K extends SettingKey>(
     .withIndex("by_key", (q) => q.eq("key", key))
     .unique();
   return (row?.value ?? DEFAULT_SETTINGS[key]) as (typeof DEFAULT_SETTINGS)[K];
+}
+
+/** Maintenance mode freezes every deal action that moves a deal forward. */
+export async function assertNotMaintenance(ctx: QueryCtx) {
+  if (await getSetting(ctx, "kill.maintenance")) {
+    throw new ConvexError({ code: "MAINTENANCE", message: "EscrowShield is in maintenance. Deal actions are paused for a short while. Please try again later." });
+  }
 }

@@ -13,8 +13,8 @@ import { SidebarNav } from "./sidebar-nav";
 import { UserMenu } from "./user-menu";
 
 function AdminSidebar() {
-  const kyc = useAuthedQuery(api.kyc.adminCounts);
-  const badges = { kyc: kyc?.pending };
+  const o = useAuthedQuery(api.adminReports.overview);
+  const badges = o?.badges ?? {};
   return (
     <div className="scrollbar-none flex h-full flex-col gap-6 overflow-y-auto overscroll-contain p-4">
       <div className="px-2 pt-1">

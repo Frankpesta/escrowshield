@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 import { cn } from "@/lib/utils";
 import type { NavItem } from "./nav-config";
 
@@ -9,16 +10,25 @@ export function isActive(pathname: string, href: string, root: string) {
   return href === root ? pathname === root : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function SidebarNav({
-  items,
-  root,
-  badges = {},
-}: {
-  items: NavItem[];
-  root: string;
-  badges?: Record<string, number | undefined>;
-}) {
-  const pathname = usePathname();
+type NavProps = { items: NavItem[]; root: string; badges?: Record<string, number | undefined> };
+
+/**
+ * The pathname is read in a Suspense-wrapped leaf so the shell stays in the static
+ * shell even on routes with dynamic params (Cache Components).
+ */
+export function SidebarNav(props: NavProps) {
+  return (
+    <Suspense fallback={<NavList {...props} pathname="" />}>
+      <NavWithPath {...props} />
+    </Suspense>
+  );
+}
+
+function NavWithPath(props: NavProps) {
+  return <NavList {...props} pathname={usePathname()} />;
+}
+
+function NavList({ items, root, badges = {}, pathname }: NavProps & { pathname: string }) {
   return (
     <ul className="space-y-0.5">
       {items.map((item) => {

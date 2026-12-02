@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Field, FormError } from "@/components/auth/form-bits";
 import { Label } from "@/components/ui/label";
+import { DatePicker, formatDateLong } from "@/components/ui/date-picker";
 import { COUNTRIES, countryName } from "@/lib/countries";
 import { checkKycFile, sanitizeKycFile, uploadToConvex } from "@/lib/kyc-upload";
 import { errorMessage } from "@/lib/convex-error";
@@ -226,16 +227,23 @@ function KycForm({ initial }: { initial: KycDetails }) {
             </div>
             <Field id="legalName" label="Full legal name" autoComplete="name" value={details.legalName} onChange={set("legalName")} error={errors.legalName} />
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field
-                id="dob"
-                label="Date of birth"
-                type="date"
-                max={maxDob()}
-                autoComplete="bday"
-                value={details.dateOfBirth}
-                onChange={set("dateOfBirth")}
-                error={errors.dateOfBirth}
-              />
+              <div className="space-y-1.5">
+                <Label htmlFor="dob">Date of birth</Label>
+                <DatePicker
+                  id="dob"
+                  value={details.dateOfBirth}
+                  onChange={(v) => {
+                    setDetails((d) => ({ ...d, dateOfBirth: v }));
+                    setErrors((x) => ({ ...x, dateOfBirth: undefined }));
+                  }}
+                  min="1900-01-01"
+                  max={maxDob()}
+                  placeholder="Select your date of birth"
+                  aria-invalid={!!errors.dateOfBirth}
+                  aria-describedby={errors.dateOfBirth ? "dob-error" : undefined}
+                />
+                {errors.dateOfBirth && <p id="dob-error" className="text-xs text-destructive">{errors.dateOfBirth}</p>}
+              </div>
               <SelectField id="country" label="Country of residence" value={details.country} onChange={set("country")} error={errors.country}>
                 <option value="">Choose a country</option>
                 {COUNTRIES.map((c) => (
@@ -322,7 +330,7 @@ function KycForm({ initial }: { initial: KycDetails }) {
             </div>
             <dl className="grid gap-x-6 gap-y-4 rounded-xl bg-surface p-5 text-sm sm:grid-cols-2">
               <Row label="Legal name" value={details.legalName} />
-              <Row label="Date of birth" value={details.dateOfBirth} />
+              <Row label="Date of birth" value={formatDateLong(details.dateOfBirth)} />
               <Row label="Country" value={countryName(details.country)} />
               <Row label="Address" value={[details.addressLine, details.city, details.postalCode].filter(Boolean).join(", ")} />
               <Row label="ID type" value={ID_LABELS[details.idType]} />

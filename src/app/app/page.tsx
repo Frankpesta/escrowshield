@@ -1,5 +1,5 @@
-import { OverviewPlaceholder } from "@/components/app/overview-placeholder";
+import { Overview } from "@/components/app/overview";
 
 export default function OverviewPage() {
-  return <OverviewPlaceholder />;
+  return <Overview />;
 }

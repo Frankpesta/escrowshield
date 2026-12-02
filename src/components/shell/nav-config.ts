@@ -47,6 +47,7 @@ export const ADMIN_NAV: { group: string; items: NavItem[] }[] = [
       { href: "/admin/disputes", label: "Disputes", icon: Scale, badgeKey: "disputes" },
       { href: "/admin/transactions", label: "Transactions", icon: ArrowLeftRight },
       { href: "/admin/settlements", label: "Settlements", icon: Banknote },
+      { href: "/admin/holdings", label: "Holdings", icon: Wallet },
     ],
   },
   {

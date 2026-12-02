@@ -125,6 +125,28 @@ export const emails = {
       text: text(title, p, [`Resubmit: ${url}`], apc),
     };
   },
+  txUpdate(title: string, body: string, url: string, apc?: string): Email {
+    const p = [body];
+    return {
+      subject: title,
+      html: layout({ title, paragraphs: p, button: { label: "Open transaction", url }, antiPhishingCode: apc }),
+      text: text(title, p, [`Open: ${url}`], apc),
+    };
+  },
+  dealInvite(o: { from: string; title: string; role: "buyer" | "seller"; price: string; message?: string; url: string }): Email {
+    const title = `${o.from} invited you to an escrow deal`;
+    const p = [
+      `@${o.from} wants you to be the ${o.role} in "${o.title}" for ${o.price}, protected by EscrowShield.`,
+      ...(o.message ? [`Their message: "${o.message}"`] : []),
+      "Open the invite to review the terms. You can accept, propose changes or decline. New to EscrowShield? You can sign up from the link.",
+      "The invite expires in 7 days.",
+    ];
+    return {
+      subject: `${o.from} invited you to an escrow deal: ${o.title}`,
+      html: layout({ title, paragraphs: p, button: { label: "Review the deal", url: o.url } }),
+      text: text(title, p, [`Review: ${o.url}`]),
+    };
+  },
   adminInvite(url: string): Email {
     const title = "You've been invited as an EscrowShield admin";
     const p = ["Set a password to activate your admin account. The link expires in 48 hours."];

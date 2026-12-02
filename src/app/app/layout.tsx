@@ -7,6 +7,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+/**
+ * The dashboard is client-rendered behind the session and the KYC gate (which holds
+ * pages back until the user loads), so its segments opt out of instant validation.
+ */
+export const instant = false;
+
 export default function AppLayout({ children }: LayoutProps<"/app">) {
   return (
     <ConvexAuthProvider kind="user">

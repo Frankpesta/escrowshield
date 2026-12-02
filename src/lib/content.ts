@@ -63,3 +63,10 @@ export async function getFeeTiers() {
   cacheTag("fees");
   return await fetchQuery(api.fees.tiers, {});
 }
+
+export async function getPublicProfile(username: string) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(`profile:${username}`);
+  return await fetchQuery(api.profiles.get, { username });
+}

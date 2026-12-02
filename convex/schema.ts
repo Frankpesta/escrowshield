@@ -197,6 +197,8 @@ export default defineSchema({
     buyerId: v.optional(v.id("users")),
     sellerId: v.optional(v.id("users")),
     inviteEmail: v.optional(v.string()),
+    inviteUsername: v.optional(v.string()), // invite by username (draft target)
+    inviteMessage: v.optional(v.string()),
     inviteTokenHash: v.optional(v.string()),
     inviteExpiresAt: v.optional(v.number()),
     // Pricing (USD) and settlement asset
@@ -455,7 +457,16 @@ export default defineSchema({
     createdAt: v.number(),
   })
     .index("by_status", ["status"])
-    .index("by_tx_kind", ["txId", "kind"]),
+    .index("by_tx_kind", ["txId", "kind"])
+    .index("by_txHash", ["txHash"]),
+
+  /** Internal admin notes on a transaction (never shown to users). */
+  txNotes: defineTable({
+    txId: v.id("transactions"),
+    authorId: v.id("users"),
+    body: v.string(),
+    at: v.number(),
+  }).index("by_tx_at", ["txId", "at"]),
 
   /** Holdings ledger: insert-only record of crypto in/out of the company wallets per asset. */
   holdingsLedger: defineTable({
@@ -469,7 +480,8 @@ export default defineSchema({
     at: v.number(),
   })
     .index("by_asset_at", ["assetKey", "at"])
-    .index("by_tx", ["txId"]),
+    .index("by_tx", ["txId"])
+    .index("by_refId", ["refId"]),
 
   riskEvents: defineTable({
     userId: v.optional(v.id("users")),

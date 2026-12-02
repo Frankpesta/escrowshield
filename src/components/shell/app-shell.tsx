@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
-import { useConvexAuth } from "convex/react";
-import { ArrowLeftRight, Bell, LayoutDashboard, Menu, Plus, Search, ShieldCheck } from "lucide-react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { useConvexAuth, useQuery } from "convex/react";
+import { ArrowLeftRight, Bell, LayoutDashboard, Menu, OctagonPause, Plus, Search, ShieldCheck, Wrench } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { Logo } from "@/components/brand/logo";
@@ -40,7 +40,7 @@ function TierCard({ me }: { me: Me }) {
   );
 }
 
-function SidebarContents({ me }: { me: Me | null | undefined }) {
+function SidebarContents({ me, badge }: { me: Me | null | undefined; badge?: number }) {
   return (
     <div className="flex h-full flex-col gap-6 p-4">
       <Logo href="/app" className="px-2 pt-1" />
@@ -50,7 +50,7 @@ function SidebarContents({ me }: { me: Me | null | undefined }) {
         </Link>
       </Button>
       <nav aria-label="Dashboard" className="flex-1">
-        <SidebarNav items={APP_NAV} root="/app" />
+        <SidebarNav items={APP_NAV} root="/app" badges={{ needsAction: badge }} />
       </nav>
       {me && <TierCard me={me} />}
     </div>
@@ -87,6 +87,23 @@ function KycBanner({ me }: { me: Me }) {
   );
 }
 
+/** Kill switch banner (admin settings). Public query, so it shows before sign-in resolves. */
+function PlatformBanner() {
+  const p = useQuery(api.platform.status);
+  if (!p || (!p.maintenance && !p.pauseNewDeals)) return null;
+  const Icon = p.maintenance ? Wrench : OctagonPause;
+  return (
+    <div role="status" className="flex items-center gap-3 border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 lg:px-8">
+      <Icon className="size-4 shrink-0" />
+      <p>
+        {p.maintenance
+          ? "EscrowShield is under short maintenance. Deal actions are paused; your funds stay safe in escrow."
+          : "New deals are paused for a short while. Deals already in progress continue as normal."}
+      </p>
+    </div>
+  );
+}
+
 const MOBILE_TABS = [
   { href: "/app", label: "Overview", icon: LayoutDashboard },
   { href: "/app/transactions", label: "Transactions", icon: ArrowLeftRight },
@@ -94,25 +111,62 @@ const MOBILE_TABS = [
   { href: "/app/notifications", label: "Alerts", icon: Bell },
 ];
 
+/** Reads the pathname in a Suspense leaf so the shell stays static on dynamic routes. */
+function GatedContent({ me, children }: { me: Me | null | undefined; children: ReactNode }) {
+  return (
+    <KycGate me={me} pathname={usePathname()}>
+      {children}
+    </KycGate>
+  );
+}
+
+function MobileTabsWithPath() {
+  return <MobileTabs pathname={usePathname()} />;
+}
+
+function MobileTabs({ pathname }: { pathname: string }) {
+  return (
+    <>
+      {MOBILE_TABS.map((t) => {
+        const active = t.href === "/app/transactions/new" ? pathname === t.href : isActive(pathname, t.href, "/app") && pathname !== "/app/transactions/new";
+        return (
+          <Link
+            key={t.href}
+            href={t.href}
+            className={cn("flex flex-col items-center gap-1 py-2 text-[11px] font-medium", active ? "text-emerald-700" : "text-muted-foreground")}
+          >
+            {t.label === "New" ? (
+              <span className="-mt-5 flex size-11 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg">
+                <t.icon className="size-5" />
+              </span>
+            ) : (
+              <t.icon className="size-5" />
+            )}
+            {t.label}
+          </Link>
+        );
+      })}
+    </>
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const pathname = usePathname();
   const { isLoading, isAuthenticated } = useConvexAuth();
   const me = useAuthedQuery(api.users.me);
-  // Keyed by pathname: navigating anywhere closes the mobile sheet.
-  const [openOn, setOpenOn] = useState<string | null>(null);
-  const moreOpen = openOn === pathname;
-  const setMoreOpen = (v: boolean) => setOpenOn(v ? pathname : null);
+  const badge = useAuthedQuery(api.transactions.needsActionCount);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
-  }, [isLoading, isAuthenticated, router, pathname]);
+    // window.location (not usePathname) keeps the shell prerenderable on dynamic routes.
+    if (!isLoading && !isAuthenticated) router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+  }, [isLoading, isAuthenticated, router]);
 
 
   return (
     <div className="min-h-dvh bg-surface lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh bg-sidebar lg:block">
-        <SidebarContents me={me} />
+        <SidebarContents me={me} badge={badge} />
       </aside>
       <div className="flex min-h-dvh min-w-0 flex-col pb-20 lg:pb-0">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-white/90 px-4 backdrop-blur lg:px-8">
@@ -146,11 +200,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
           </div>
         </header>
+        <PlatformBanner />
         {me && <KycBanner me={me} />}
         <main className="flex-1 px-4 py-6 lg:px-8 lg:py-8">
-          <KycGate me={me} pathname={pathname}>
-            {children}
-          </KycGate>
+          <Suspense fallback={null}>
+            <GatedContent me={me}>{children}</GatedContent>
+          </Suspense>
         </main>
       </div>
 
@@ -159,36 +214,23 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-label="Dashboard"
         className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
-        {MOBILE_TABS.map((t) => {
-          const active = t.href === "/app/transactions/new" ? pathname === t.href : isActive(pathname, t.href, "/app") && pathname !== "/app/transactions/new";
-          return (
-            <Link
-              key={t.href}
-              href={t.href}
-              className={cn(
-                "flex flex-col items-center gap-1 py-2 text-[11px] font-medium",
-                active ? "text-emerald-700" : "text-muted-foreground",
-              )}
-            >
-              {t.label === "New" ? (
-                <span className="-mt-5 flex size-11 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg">
-                  <t.icon className="size-5" />
-                </span>
-              ) : (
-                <t.icon className="size-5" />
-              )}
-              {t.label}
-            </Link>
-          );
-        })}
+        <Suspense fallback={<MobileTabs pathname="" />}>
+          <MobileTabsWithPath />
+        </Suspense>
         <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
           <SheetTrigger className="flex flex-col items-center gap-1 py-2 text-[11px] font-medium text-muted-foreground">
             <Menu className="size-5" />
             More
           </SheetTrigger>
-          <SheetContent side="left" className="w-72 border-0 bg-sidebar p-0 text-sidebar-foreground">
+          <SheetContent
+            side="left"
+            className="w-72 border-0 bg-sidebar p-0 text-sidebar-foreground"
+            onClickCapture={(e) => {
+              if ((e.target as HTMLElement).closest("a")) setMoreOpen(false);
+            }}
+          >
             <SheetTitle className="sr-only">Menu</SheetTitle>
-            <SidebarContents me={me} />
+            <SidebarContents me={me} badge={badge} />
           </SheetContent>
         </Sheet>
       </nav>

@@ -8,16 +8,27 @@
  * @module
  */
 
+import type * as adminAudit from "../adminAudit.js";
+import type * as adminPayments from "../adminPayments.js";
+import type * as adminReports from "../adminReports.js";
+import type * as adminSettings from "../adminSettings.js";
+import type * as adminSettlements from "../adminSettlements.js";
+import type * as adminTransactions from "../adminTransactions.js";
 import type * as assets from "../assets.js";
+import type * as attachments from "../attachments.js";
 import type * as authCore from "../authCore.js";
 import type * as authNode from "../authNode.js";
 import type * as content from "../content.js";
 import type * as crons from "../crons.js";
+import type * as deliveries from "../deliveries.js";
 import type * as devTools from "../devTools.js";
 import type * as email from "../email.js";
 import type * as fees from "../fees.js";
 import type * as http from "../http.js";
+import type * as invites from "../invites.js";
 import type * as kyc from "../kyc.js";
+import type * as lib_adminView from "../lib/adminView.js";
+import type * as lib_audit from "../lib/audit.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_constants from "../lib/constants.js";
 import type * as lib_countries from "../lib/countries.js";
@@ -26,15 +37,29 @@ import type * as lib_emailTemplates from "../lib/emailTemplates.js";
 import type * as lib_fees from "../lib/fees.js";
 import type * as lib_kycValidation from "../lib/kycValidation.js";
 import type * as lib_money from "../lib/money.js";
+import type * as lib_notify from "../lib/notify.js";
 import type * as lib_priceSources from "../lib/priceSources.js";
 import type * as lib_quote from "../lib/quote.js";
 import type * as lib_settings from "../lib/settings.js";
+import type * as lib_settlement from "../lib/settlement.js";
+import type * as lib_settlementStore from "../lib/settlementStore.js";
+import type * as lib_terms from "../lib/terms.js";
 import type * as lib_throttle from "../lib/throttle.js";
+import type * as lib_transitions from "../lib/transitions.js";
+import type * as lib_txAccess from "../lib/txAccess.js";
+import type * as lib_txRules from "../lib/txRules.js";
 import type * as lib_validation from "../lib/validation.js";
+import type * as messages from "../messages.js";
+import type * as payments from "../payments.js";
+import type * as platform from "../platform.js";
 import type * as prices from "../prices.js";
+import type * as profiles from "../profiles.js";
 import type * as seed from "../seed.js";
 import type * as seedContent from "../seedContent.js";
 import type * as support from "../support.js";
+import type * as terms from "../terms.js";
+import type * as timers from "../timers.js";
+import type * as transactions from "../transactions.js";
 import type * as users from "../users.js";
 
 import type {
@@ -44,16 +69,27 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  adminAudit: typeof adminAudit;
+  adminPayments: typeof adminPayments;
+  adminReports: typeof adminReports;
+  adminSettings: typeof adminSettings;
+  adminSettlements: typeof adminSettlements;
+  adminTransactions: typeof adminTransactions;
   assets: typeof assets;
+  attachments: typeof attachments;
   authCore: typeof authCore;
   authNode: typeof authNode;
   content: typeof content;
   crons: typeof crons;
+  deliveries: typeof deliveries;
   devTools: typeof devTools;
   email: typeof email;
   fees: typeof fees;
   http: typeof http;
+  invites: typeof invites;
   kyc: typeof kyc;
+  "lib/adminView": typeof lib_adminView;
+  "lib/audit": typeof lib_audit;
   "lib/auth": typeof lib_auth;
   "lib/constants": typeof lib_constants;
   "lib/countries": typeof lib_countries;
@@ -62,15 +98,29 @@ declare const fullApi: ApiFromModules<{
   "lib/fees": typeof lib_fees;
   "lib/kycValidation": typeof lib_kycValidation;
   "lib/money": typeof lib_money;
+  "lib/notify": typeof lib_notify;
   "lib/priceSources": typeof lib_priceSources;
   "lib/quote": typeof lib_quote;
   "lib/settings": typeof lib_settings;
+  "lib/settlement": typeof lib_settlement;
+  "lib/settlementStore": typeof lib_settlementStore;
+  "lib/terms": typeof lib_terms;
   "lib/throttle": typeof lib_throttle;
+  "lib/transitions": typeof lib_transitions;
+  "lib/txAccess": typeof lib_txAccess;
+  "lib/txRules": typeof lib_txRules;
   "lib/validation": typeof lib_validation;
+  messages: typeof messages;
+  payments: typeof payments;
+  platform: typeof platform;
   prices: typeof prices;
+  profiles: typeof profiles;
   seed: typeof seed;
   seedContent: typeof seedContent;
   support: typeof support;
+  terms: typeof terms;
+  timers: typeof timers;
+  transactions: typeof transactions;
   users: typeof users;
 }>;
 

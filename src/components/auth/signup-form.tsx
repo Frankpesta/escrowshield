@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { postAuth } from "@/lib/auth/client";
+import { postAuth, safeNext } from "@/lib/auth/client";
 import {
   normalizeEmail,
   normalizeUsername,
@@ -17,6 +17,7 @@ import { Turnstile, turnstileConfigured } from "./turnstile";
 
 export function SignupForm() {
   const router = useRouter();
+  const next = safeNext(useSearchParams().get("next"), "");
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -54,7 +55,7 @@ export function SignupForm() {
       setError(r.error ?? "We couldn't create your account.");
       return;
     }
-    router.push(`/verify-email?email=${encodeURIComponent(em)}`);
+    router.push(`/verify-email?email=${encodeURIComponent(em)}${next ? `&next=${encodeURIComponent(next)}` : ""}`);
   }
 
   return (

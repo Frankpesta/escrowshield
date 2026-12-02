@@ -22,6 +22,7 @@ export const listEnabled = query({
         minUsdCents: a.minUsdCents,
         maxUsdCents: a.maxUsdCents,
         memoRequired: a.memoRequired,
+        addressRegex: a.addressRegex,
         usd: p?.usd ?? null,
         change24h: p?.change24h ?? null,
         priceUpdatedAt: p?.updatedAt ?? null,

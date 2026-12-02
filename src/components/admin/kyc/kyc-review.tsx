@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { formatDateLong } from "@/components/ui/date-picker";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useMutation } from "convex/react";
@@ -91,7 +92,7 @@ export function KycReview() {
             <h2 className="font-semibold text-navy-900">Submitted details</h2>
             <dl className="mt-4 space-y-3 text-sm">
               <Item label="Legal name" value={sub.legalName} />
-              <Item label="Date of birth" value={sub.dateOfBirth} />
+              <Item label="Date of birth" value={formatDateLong(sub.dateOfBirth) || sub.dateOfBirth} />
               <Item label="Country" value={`${countryName(sub.country)} (${sub.country})`} />
               <Item label="Address" value={[sub.addressLine, sub.city, sub.postalCode].filter(Boolean).join(", ")} />
               <Item label="ID type" value={ID_TYPE_LABELS[sub.idType]} />

@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Button } from "@/components/ui/button";
-import { postAuth } from "@/lib/auth/client";
+import { postAuth, safeNext } from "@/lib/auth/client";
 import { Field, FormError, FormNotice, SubmitButton } from "./form-bits";
 
 export function VerifyEmailForm() {
@@ -28,7 +28,7 @@ export function VerifyEmailForm() {
       setCode("");
       return;
     }
-    router.replace("/app");
+    router.replace(safeNext(params.get("next")));
   }
 
   async function resend() {
@@ -46,15 +46,19 @@ export function VerifyEmailForm() {
         <InputOTP
           maxLength={6}
           value={code}
-          onChange={setCode}
+          onChange={(v) => {
+            setCode(v);
+            if (error) setError(null);
+          }}
           inputMode="numeric"
           pattern="^[0-9]*$"
           autoFocus
           aria-label="6-digit code"
+          containerClassName="justify-center"
         >
           <InputOTPGroup>
             {Array.from({ length: 6 }, (_, i) => (
-              <InputOTPSlot key={i} index={i} className="size-12 font-mono text-lg" />
+              <InputOTPSlot key={i} index={i} aria-invalid={!!error || undefined} className="tabular-nums" />
             ))}
           </InputOTPGroup>
         </InputOTP>

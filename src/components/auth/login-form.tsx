@@ -40,7 +40,7 @@ export function LoginForm({ kind = "user" }: { kind?: "user" | "admin" }) {
     }
     if (r.emailVerified === false) {
       await postAuth("resend-code", { email });
-      router.replace(`/verify-email?email=${encodeURIComponent(email)}`);
+      router.replace(`/verify-email?email=${encodeURIComponent(email)}${params.get("next") ? `&next=${encodeURIComponent(safeNext(params.get("next")))}` : ""}`);
       return;
     }
     router.replace(safeNext(params.get("next")));

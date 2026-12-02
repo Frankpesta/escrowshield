@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { KeepNextLink } from "@/components/auth/keep-next-link";
 import { Suspense } from "react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { LoginForm } from "@/components/auth/login-form";
@@ -14,9 +14,11 @@ export default function LoginPage() {
       footer={
         <>
           New to EscrowShield?{" "}
-          <Link href="/signup" className="font-medium text-emerald-700 hover:underline">
-            Create an account
-          </Link>
+          <Suspense fallback={<span>Create an account</span>}>
+            <KeepNextLink href="/signup" className="font-medium text-emerald-700 hover:underline">
+              Create an account
+            </KeepNextLink>
+          </Suspense>
         </>
       }
     >
