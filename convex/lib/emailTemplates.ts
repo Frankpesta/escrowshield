@@ -102,6 +102,29 @@ export const emails = {
     const p = [`After several failed sign-in attempts, your account is locked for ${minutes} minutes.`, "If this wasn't you, consider resetting your password."];
     return { subject: "Your account sign-in was locked", html: layout({ title, paragraphs: p, antiPhishingCode: apc }), text: text(title, p, [], apc) };
   },
+  kycReceived(apc?: string): Email {
+    const title = "We received your documents";
+    const p = ["Thanks for submitting your identity documents. Our team reviews every submission by hand, and we'll email you as soon as it's done."];
+    return { subject: "Your identity documents were received", html: layout({ title, paragraphs: p, antiPhishingCode: apc }), text: text(title, p, [], apc) };
+  },
+  kycApproved(url: string, apc?: string): Email {
+    const title = "You're verified";
+    const p = ["Your identity has been verified. You can now create, accept, pay for and get paid for transactions."];
+    return {
+      subject: "Your identity is verified",
+      html: layout({ title, paragraphs: p, button: { label: "Start a transaction", url }, antiPhishingCode: apc }),
+      text: text(title, p, [`Start: ${url}`], apc),
+    };
+  },
+  kycRejected(reason: string, url: string, apc?: string): Email {
+    const title = "Your verification needs another look";
+    const p = ["We couldn't verify your identity from the documents you sent.", `Reason: ${reason}`, "You can fix this and resubmit from your dashboard."];
+    return {
+      subject: "Action needed: resubmit your identity documents",
+      html: layout({ title, paragraphs: p, button: { label: "Resubmit documents", url }, antiPhishingCode: apc }),
+      text: text(title, p, [`Resubmit: ${url}`], apc),
+    };
+  },
   adminInvite(url: string): Email {
     const title = "You've been invited as an EscrowShield admin";
     const p = ["Set a password to activate your admin account. The link expires in 48 hours."];

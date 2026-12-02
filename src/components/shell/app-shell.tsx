@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { APP_NAV } from "./nav-config";
 import { SidebarNav, isActive } from "./sidebar-nav";
 import { UserMenu } from "./user-menu";
+import { KycGate } from "@/components/app/kyc/kyc-gate";
 
 type Me = NonNullable<ReturnType<typeof useAuthedQuery<typeof api.users.me>>>;
 
@@ -146,7 +147,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
         {me && <KycBanner me={me} />}
-        <main className="flex-1 px-4 py-6 lg:px-8 lg:py-8">{children}</main>
+        <main className="flex-1 px-4 py-6 lg:px-8 lg:py-8">
+          <KycGate me={me} pathname={pathname}>
+            {children}
+          </KycGate>
+        </main>
       </div>
 
       {/* Mobile bottom tab bar */}

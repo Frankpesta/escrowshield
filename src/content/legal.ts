@@ -91,7 +91,7 @@ Network fees for payouts and refunds are deducted from the amount sent. Blockcha
 To provide the escrow service, verify identity, prevent fraud and money laundering, resolve disputes, keep accounts secure, meet legal obligations and communicate with you.
 
 ## 4. Who we share it with
-Service providers who process data for us: Convex (database and backend), Vercel (hosting), Resend (email), CoinGecko (price data — no personal data), and [OTHER PROCESSORS]. We share data with authorities only where required by law.
+Service providers who process data for us: Convex (database and backend), Vercel (hosting), Resend (email), Coinbase and Kraken (public price data; no personal data is sent), and [OTHER PROCESSORS]. We share data with authorities only where required by law.
 
 ## 5. Retention
 [COUNSEL: retention periods for account, identity, transaction and log data.]

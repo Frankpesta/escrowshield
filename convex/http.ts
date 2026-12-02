@@ -3,6 +3,7 @@ import { httpAction, type ActionCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { safeEqual } from "./lib/crypto";
 import { normalizeEmail } from "./lib/validation";
+import type { Id } from "./_generated/dataModel";
 
 /**
  * /auth/* endpoints are called only by the Next.js route handlers (/api/auth/*),
@@ -165,5 +166,49 @@ authRoute("/auth/admin-invite-accept", (ctx, b) =>
     password: str(b.password, 256),
   }),
 );
+
+// ───────────────────────── KYC documents (admins only) ─────────────────────────
+// The admin console fetches each file with its Convex JWT (Authorization: Bearer) and
+// shows it from a blob URL, so KYC files never get a shareable storage URL.
+
+const corsHeaders = () => ({
+  "Access-Control-Allow-Origin": process.env.APP_URL ?? "http://localhost:3000",
+  "Access-Control-Allow-Methods": "GET, OPTIONS",
+  "Access-Control-Allow-Headers": "Authorization",
+  "Access-Control-Max-Age": "600",
+  Vary: "Origin",
+});
+
+http.route({
+  path: "/kyc/file",
+  method: "OPTIONS",
+  handler: httpAction(async () => new Response(null, { status: 204, headers: corsHeaders() })),
+});
+
+http.route({
+  path: "/kyc/file",
+  method: "GET",
+  handler: httpAction(async (ctx, req) => {
+    const url = new URL(req.url);
+    const id = url.searchParams.get("id") ?? "";
+    const doc = url.searchParams.get("doc");
+    const headers = { ...corsHeaders(), "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+    if (doc !== "idFront" && doc !== "idBack" && doc !== "proofOfAddress") {
+      return new Response("Bad request", { status: 400, headers });
+    }
+    let storageId;
+    try {
+      storageId = await ctx.runQuery(internal.kyc.fileForAdmin, { id: id as Id<"kycSubmissions">, doc });
+    } catch {
+      return new Response("Not found", { status: 404, headers });
+    }
+    if (!storageId) return new Response("Not found", { status: 404, headers });
+    const blob = await ctx.storage.get(storageId);
+    if (!blob) return new Response("Not found", { status: 404, headers });
+    return new Response(blob, {
+      headers: { ...headers, "Content-Type": blob.type || "application/octet-stream", "Content-Disposition": "inline" },
+    });
+  }),
+});
 
 export default http;

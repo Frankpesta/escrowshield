@@ -15,6 +15,11 @@ export const removeTestAccounts = internalMutation({
       for (const c of await ctx.db.query("credentials").withIndex("by_user", (q) => q.eq("userId", u._id)).collect()) await ctx.db.delete(c._id);
       for (const a of await ctx.db.query("admins").withIndex("by_userId", (q) => q.eq("userId", u._id)).collect()) await ctx.db.delete(a._id);
       for (const l of await ctx.db.query("sessionsLog").withIndex("by_user_at", (q) => q.eq("userId", u._id)).collect()) await ctx.db.delete(l._id);
+      for (const k of await ctx.db.query("kycSubmissions").withIndex("by_user", (q) => q.eq("userId", u._id)).collect()) {
+        for (const f of [k.idFrontId, k.idBackId, k.proofOfAddressId]) if (f) await ctx.storage.delete(f);
+        await ctx.db.delete(k._id);
+      }
+      for (const n of await ctx.db.query("notifications").withIndex("by_user_at", (q) => q.eq("userId", u._id)).collect()) await ctx.db.delete(n._id);
       await ctx.db.delete(u._id);
     }
     for (const t of await ctx.db.query("authTokens").collect()) if (t.email.endsWith("@example.com")) await ctx.db.delete(t._id);

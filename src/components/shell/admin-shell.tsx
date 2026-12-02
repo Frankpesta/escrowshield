@@ -13,8 +13,10 @@ import { SidebarNav } from "./sidebar-nav";
 import { UserMenu } from "./user-menu";
 
 function AdminSidebar() {
+  const kyc = useAuthedQuery(api.kyc.adminCounts);
+  const badges = { kyc: kyc?.pending };
   return (
-    <div className="flex h-full flex-col gap-6 overflow-y-auto p-4">
+    <div className="scrollbar-none flex h-full flex-col gap-6 overflow-y-auto overscroll-contain p-4">
       <div className="px-2 pt-1">
         <Logo href="/admin" />
         <p className="mt-2 text-[11px] font-semibold tracking-[0.14em] text-emerald-400/90 uppercase">Admin console</p>
@@ -23,7 +25,7 @@ function AdminSidebar() {
         {ADMIN_NAV.map((g) => (
           <div key={g.group}>
             <p className="mb-2 px-3 text-[11px] font-semibold tracking-wider text-sidebar-foreground/50 uppercase">{g.group}</p>
-            <SidebarNav items={g.items} root="/admin" />
+            <SidebarNav items={g.items} root="/admin" badges={badges} />
           </div>
         ))}
       </nav>

@@ -12,7 +12,7 @@ Status: **DRAFT v2 — awaiting final approval.**
 | What can be sold | Anything legal | **Digital only, enforced in the product.** Categories: **Domains & websites, Digital goods, Online businesses, Crypto (P2P swap).** No shipping, carriers, tracking or in-person delivery. |
 | Custody | Third-party custody provider, per-deal deposit addresses, webhooks, payout worker | **No keys and no blockchain integration in the system.** The admin sets **one receiving address per asset/network**. The buyer pays it and clicks **"I've paid"** with the tx hash. An **admin checks the explorer and confirms** the amount received. |
 | Payouts / refunds | Automatic broadcast after approval | The **admin sends the crypto manually** from the company wallet, then **marks it paid** with the tx hash. No on-chain check. |
-| Pricing | Priced in crypto, no conversion | **Priced in USD.** The crypto amount comes from the **live CoinGecko rate**, as a **15-minute quote** that refreshes until the buyer pays. The seller receives **the crypto actually received**, minus fees. Later price moves are not the platform's risk. |
+| Pricing | Priced in crypto, no conversion | **Priced in USD.** The crypto amount comes from the **live exchange rate (Coinbase, Kraken fallback; no API key)**, as a **15-minute quote** that refreshes until the buyer pays. The seller receives **the crypto actually received**, minus fees. Later price moves are not the platform's risk. |
 | Inspection | 1–30 day timer, then auto-accept to the queue | **No inspection period.** After the seller delivers, **only the buyer's Accept** (or an admin decision) moves the deal to the release queue. A silent buyer is shown to admins as "awaiting buyer". |
 | KYC | None | **Manual KYC is required** before creating or accepting a deal, paying or being paid. Users upload **government ID (front/back) and proof of address** and enter their personal details. An admin approves or rejects with a reason. |
 | Admin protection | No 2FA (open decision) | **No 2FA. Risk accepted.** Remaining safeguards: optional IP allowlist, 8-hour admin sessions, new-IP login alerts, audit log. The system holds no keys, so a compromised admin cannot move funds through it. |
@@ -93,7 +93,7 @@ escrowshield/
 - **KYC files** live in private Convex storage, are visible only to admins, and have EXIF stripped. Retention and deletion follow the privacy policy.
 
 **Key data changes vs §8:**
-- **Added:** `kycSubmissions` (personal details, `idFrontId`, `idBackId`, `proofOfAddressId`, status pending/approved/rejected, reviewer, reason); `users.kycStatus`; `assets.receivingAddress` (+memo); `prices` (CoinGecko cache); and on transactions `priceUsd`, `quote{rate, cryptoAmount, expiresAt}`, `paymentTxHash`, `amountReceived`, `payoutTxHash`, `refundTxHash`, `statusBeforeHold`, `swapDetails`.
+- **Added:** `kycSubmissions` (personal details, `idFrontId`, `idBackId`, `proofOfAddressId`, status pending/approved/rejected, reviewer, reason); `users.kycStatus`; `assets.receivingAddress` (+memo); `prices` (price cache); and on transactions `priceUsd`, `quote{rate, cryptoAmount, expiresAt}`, `paymentTxHash`, `amountReceived`, `payoutTxHash`, `refundTxHash`, `statusBeforeHold`, `swapDetails`.
 - **Removed:** `milestones`, `webhookEvents`, `deposits` (replaced by payment confirmations on the transaction), `payouts` (replaced by tx-hash fields plus the audit log), the provider-related fields, and `telegramChatId`.
 - `approvalRequests` is simplified to admin settlement actions (release, refund, split), each with amount, destination (from the locked address) and tx hash.
 
@@ -116,7 +116,7 @@ escrowshield/
 - **Routes:** all §4 routes except blog, `/status` per chain, and the 4 physical use-case pages.
 - **Use-case pages:** 4 pages (domains, digital goods, online businesses, crypto swap) from one template.
 - **Copy:** rewritten from §12 to reflect KYC, USD pricing and digital-only.
-- **Widgets:** fee calculator (USD amount → live crypto estimate via CoinGecko), start-transaction widget.
+- **Widgets:** fee calculator (USD amount → live crypto estimate), start-transaction widget.
 - **Content:** help centre with search, FAQ, contact → support tickets, legal pages with `[COUNSEL]` placeholders.
 - **SEO:** metadata, JSON-LD, sitemap and OG images.
 - *Done when:* Lighthouse 95+ on key pages, responsive at 360/768/1440.
@@ -125,7 +125,7 @@ escrowshield/
 - **User KYC flow:** personal details, ID front/back and proof of address uploads, status screen, resubmission after rejection.
 - **Admin KYC review module:** queue, document viewer, approve/reject with reason, audit.
 - **KYC gate** across `/app`.
-- **Prices:** CoinGecko price cron (60 s) and a quote service.
+- **Prices:** keyless price cron (60 s; Coinbase → Kraken) and a quote service.
 - *Done when:* an unverified user is blocked from every deal function (tested), and the admin approve flow unlocks the account.
 
 ### M4 — Transactions core

@@ -1,45 +1,38 @@
 import { v } from "convex/values";
 import { internalAction, internalMutation, internalQuery, query } from "./_generated/server";
 import { internal } from "./_generated/api";
+import { fetchUsdPrice } from "./lib/priceSources";
+import { buildQuote, QuoteError } from "./lib/quote";
+import { formatUnits } from "./lib/money";
 
 /**
- * Live USD prices from CoinGecko, refreshed every minute by a cron.
- * Optional COINGECKO_API_KEY (demo or pro) raises rate limits.
+ * Live USD prices from keyless public feeds (Coinbase, then Kraken), refreshed every
+ * minute by a cron. Rows are keyed by the asset's `coingeckoId`, which is kept as the
+ * internal price id so several assets (e.g. USDT on Tron and BSC) share one price.
  */
 export const refresh = internalAction({
   args: {},
   handler: async (ctx) => {
-    const ids: string[] = await ctx.runQuery(internal.prices.trackedIds, {});
-    if (ids.length === 0) return;
-    const key = process.env.COINGECKO_API_KEY;
-    const pro = process.env.COINGECKO_PLAN === "pro";
-    const base = pro ? "https://pro-api.coingecko.com/api/v3" : "https://api.coingecko.com/api/v3";
-    const url = `${base}/simple/price?ids=${encodeURIComponent(ids.join(","))}&vs_currencies=usd&include_24hr_change=true&precision=full`;
-    const headers: Record<string, string> = { accept: "application/json" };
-    if (key) headers[pro ? "x-cg-pro-api-key" : "x-cg-demo-api-key"] = key;
-    const res = await fetch(url, { headers, signal: AbortSignal.timeout(10_000) });
-    if (!res.ok) {
-      console.warn(`CoinGecko ${res.status}: ${(await res.text()).slice(0, 200)}`);
-      return;
-    }
-    const data = (await res.json()) as Record<string, { usd?: number; usd_24h_change?: number }>;
-    const rows = Object.entries(data)
-      .filter(([, p]) => typeof p.usd === "number" && p.usd > 0)
-      .map(([coingeckoId, p]) => ({
-        coingeckoId,
-        // Number → plain decimal string (no exponent) for BigInt maths.
-        usd: p.usd!.toLocaleString("en-US", { useGrouping: false, maximumFractionDigits: 12 }),
-        change24h: p.usd_24h_change,
-      }));
-    await ctx.runMutation(internal.prices.store, { rows });
+    const tracked = await ctx.runQuery(internal.prices.tracked, {});
+    if (tracked.length === 0) return;
+    const results = await Promise.all(
+      tracked.map(async ({ coingeckoId, symbol }) => ({ coingeckoId, point: await fetchUsdPrice(symbol) })),
+    );
+    const rows = results.flatMap(({ coingeckoId, point }) =>
+      point ? [{ coingeckoId, usd: point.usd, change24h: point.change24h }] : [],
+    );
+    if (rows.length > 0) await ctx.runMutation(internal.prices.store, { rows });
   },
 });
 
-export const trackedIds = internalQuery({
+/** One entry per price id, with the symbol used to look it up on the exchanges. */
+export const tracked = internalQuery({
   args: {},
   handler: async (ctx) => {
     const assets = await ctx.db.query("assets").collect();
-    return [...new Set(assets.map((a) => a.coingeckoId))];
+    const byId = new Map<string, string>();
+    for (const a of assets) if (!byId.has(a.coingeckoId)) byId.set(a.coingeckoId, a.symbol);
+    return [...byId].map(([coingeckoId, symbol]) => ({ coingeckoId, symbol }));
   },
 });
 
@@ -66,5 +59,38 @@ export const list = query({
   handler: async (ctx) => {
     const prices = await ctx.db.query("prices").collect();
     return prices.map((p) => ({ coingeckoId: p.coingeckoId, usd: p.usd, change24h: p.change24h ?? null, updatedAt: p.updatedAt }));
+  },
+});
+
+/**
+ * Public quote preview: what `usdCents` costs in an asset right now, under the same rules
+ * as a binding payment quote (15 minutes, refused on stale prices). Transactions build
+ * their binding quote with `buildQuote` inside their own mutation (M4).
+ */
+export const preview = query({
+  args: { assetKey: v.string(), usdCents: v.number() },
+  handler: async (ctx, { assetKey, usdCents }) => {
+    const asset = await ctx.db
+      .query("assets")
+      .withIndex("by_key", (q) => q.eq("key", assetKey))
+      .unique();
+    if (!asset || !asset.enabled) return { ok: false as const, code: "NO_ASSET", error: "That asset isn't available." };
+    const price = await ctx.db
+      .query("prices")
+      .withIndex("by_coingeckoId", (q) => q.eq("coingeckoId", asset.coingeckoId))
+      .unique();
+    try {
+      const q = buildQuote({ usdCents, decimals: asset.decimals, price, now: Date.now() });
+      return {
+        ok: true as const,
+        ...q,
+        amountDueDisplay: formatUnits(q.amountDue, asset.decimals),
+        symbol: asset.symbol,
+        network: asset.network,
+      };
+    } catch (e) {
+      if (e instanceof QuoteError) return { ok: false as const, code: e.code, error: e.message };
+      throw e;
+    }
   },
 });
