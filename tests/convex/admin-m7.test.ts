@@ -214,3 +214,69 @@ describe("receipts", () => {
     await expectCode(eve.client.query(api.receipts.forTx, { txId: w.id }), "NOT_FOUND");
   });
 });
+
+describe("adding and removing assets", () => {
+  const SOL = {
+    key: "SOL",
+    symbol: "SOL",
+    name: "Solana",
+    network: "Solana",
+    decimals: 9,
+    addressRegex: "^[1-9A-HJ-NP-Za-km-z]{32,44}$",
+    txHashRegex: "^[1-9A-HJ-NP-Za-km-z]{64,90}$",
+    explorerTxUrl: "https://solscan.io/tx/{hash}",
+    explorerAddressUrl: "https://solscan.io/account/{address}",
+    memoRequired: false,
+    tickers: { coinbase: "SOL-USD", kraken: "SOLUSD" },
+    minUsdCents: 2_000,
+    maxUsdCents: 10_000_000,
+    reason: R,
+  };
+
+  it("adds a new asset disabled, and only enables it with an address and a live price", async () => {
+    const t = setup();
+    const { admin } = await world(t);
+    await expectCode(admin.client.mutation(api.adminPlatform.createAsset, { ...SOL, addressRegex: "[a-z" }), "INVALID");
+    await expectCode(admin.client.mutation(api.adminPlatform.createAsset, { ...SOL, explorerTxUrl: "http://solscan.io/tx/{hash}" }), "INVALID");
+    await expectCode(admin.client.mutation(api.adminPlatform.createAsset, { ...SOL, tickers: {} }), "INVALID");
+    await admin.client.mutation(api.adminPlatform.createAsset, SOL);
+    await expectCode(admin.client.mutation(api.adminPlatform.createAsset, SOL), "TAKEN");
+    const row = (await admin.client.query(api.adminPlatform.assets, {})).find((a) => a.key === "SOL")!;
+    expect(row).toMatchObject({ enabled: false, receivingAddress: null, archived: false });
+
+    const addr = "7".repeat(40);
+    await admin.client.mutation(api.adminPlatform.updateAsset, { key: "SOL", receivingAddress: addr, reason: R });
+    await expectCode(admin.client.mutation(api.adminPlatform.updateAsset, { key: "SOL", enabled: true, reason: R }), "NO_PRICE");
+    await t.run((ctx) => ctx.db.insert("prices", { coingeckoId: "sym:sol", usd: "150", updatedAt: Date.now() }));
+    await admin.client.mutation(api.adminPlatform.updateAsset, { key: "SOL", enabled: true, reason: R });
+    expect((await t.query(api.assets.listEnabled, {})).map((a) => a.key)).toContain("SOL");
+  });
+
+  it("deletes an unused asset, archives a used one, and refuses while deals are in progress", async () => {
+    const t = setup();
+    const { admin, id } = await reportedPayment(t);
+    await admin.client.mutation(api.adminPlatform.createAsset, SOL);
+    expect(await admin.client.query(api.adminPlatform.removalCheck, { key: "SOL" })).toMatchObject({ willArchive: false });
+    expect(await admin.client.mutation(api.adminPlatform.removeAsset, { key: "SOL", reason: R })).toEqual({ archived: false });
+    expect((await admin.client.query(api.adminPlatform.assets, {})).some((a) => a.key === "SOL")).toBe(false);
+
+    await expectCode(admin.client.mutation(api.adminPlatform.removeAsset, { key: "USDT_TRON", reason: R }), "IN_USE");
+    await t.run((ctx) => ctx.db.patch(id, { status: "completed" }));
+    expect(await admin.client.mutation(api.adminPlatform.removeAsset, { key: "USDT_TRON", reason: R })).toEqual({ archived: true });
+    const archived = (await admin.client.query(api.adminPlatform.assets, {})).find((a) => a.key === "USDT_TRON")!;
+    expect(archived).toMatchObject({ archived: true, enabled: false });
+    expect((await t.query(api.assets.listEnabled, {})).some((a) => a.key === "USDT_TRON")).toBe(false);
+    await expectCode(admin.client.mutation(api.adminPlatform.updateAsset, { key: "USDT_TRON", enabled: true, reason: R }), "INVALID_STATE");
+    await admin.client.mutation(api.adminPlatform.restoreAsset, { key: "USDT_TRON", reason: R });
+    await admin.client.mutation(api.adminPlatform.updateAsset, { key: "USDT_TRON", enabled: true, reason: R });
+  });
+
+  it("validates payment hashes with the asset's own format", async () => {
+    const { isValidTxHash } = await import("../../convex/lib/txRules");
+    const sol = { addressRegex: SOL.addressRegex, txHashRegex: SOL.txHashRegex };
+    expect(isValidTxHash(sol, "5".repeat(88))).toBe(true);
+    expect(isValidTxHash(sol, "a".repeat(64) + "0")).toBe(false);
+    // Built-in assets without a stored format keep the old behaviour.
+    expect(isValidTxHash({ addressRegex: "^0x[a-fA-F0-9]{40}$" }, "0x" + "a".repeat(64))).toBe(true);
+  });
+});

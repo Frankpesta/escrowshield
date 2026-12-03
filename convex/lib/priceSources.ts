@@ -8,7 +8,7 @@
 export type PricePoint = { usd: string; change24h?: number; source: "coinbase" | "kraken" };
 
 /** Market tickers for each asset symbol we price. */
-export const PRICE_PAIRS: Record<string, { coinbase?: string; kraken: string }> = {
+export const PRICE_PAIRS: Record<string, { coinbase?: string; kraken?: string }> = {
   BTC: { coinbase: "BTC-USD", kraken: "XBTUSD" },
   ETH: { coinbase: "ETH-USD", kraken: "ETHUSD" },
   USDT: { coinbase: "USDT-USD", kraken: "USDTUSD" },
@@ -62,26 +62,31 @@ async function getJson(url: string): Promise<unknown> {
   return res.json();
 }
 
-/** Fetch one symbol's USD price: Coinbase first, then Kraken. Returns null if both fail. */
-export async function fetchUsdPrice(symbol: string): Promise<PricePoint | null> {
-  const pair = PRICE_PAIRS[symbol];
+/**
+ * Fetch one asset's USD price: Coinbase first, then Kraken. Uses the asset's own tickers when
+ * given (admin-added assets), else the built-in pairs by symbol. Returns null if both fail.
+ */
+export async function fetchUsdPrice(symbol: string, tickers?: { coinbase?: string; kraken?: string }): Promise<PricePoint | null> {
+  const pair = tickers && (tickers.coinbase || tickers.kraken) ? tickers : PRICE_PAIRS[symbol];
   if (!pair) return null;
   const errors: string[] = [];
   if (pair.coinbase) {
     try {
-      const p = parseCoinbaseStats(await getJson(`https://api.exchange.coinbase.com/products/${pair.coinbase}/stats`));
+      const p = parseCoinbaseStats(await getJson(`https://api.exchange.coinbase.com/products/${encodeURIComponent(pair.coinbase)}/stats`));
       if (p) return p;
       errors.push("coinbase: bad payload");
     } catch (e) {
       errors.push(`coinbase: ${String(e)}`);
     }
   }
-  try {
-    const p = parseKrakenTicker(await getJson(`https://api.kraken.com/0/public/Ticker?pair=${pair.kraken}`));
-    if (p) return p;
-    errors.push("kraken: bad payload");
-  } catch (e) {
-    errors.push(`kraken: ${String(e)}`);
+  if (pair.kraken) {
+    try {
+      const p = parseKrakenTicker(await getJson(`https://api.kraken.com/0/public/Ticker?pair=${encodeURIComponent(pair.kraken)}`));
+      if (p) return p;
+      errors.push("kraken: bad payload");
+    } catch (e) {
+      errors.push(`kraken: ${String(e)}`);
+    }
   }
   console.warn(`No price for ${symbol}: ${errors.join("; ")}`);
   return null;

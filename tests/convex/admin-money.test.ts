@@ -409,6 +409,12 @@ describe("admin-only access", () => {
       "adminPlatform:assets": {},
       "adminPlatform:updateAsset": { key: "USDT_TRON", enabled: false, reason: "reason here" },
       "adminPlatform:feeSchedules": {},
+      "adminPlatform:checkPrice": { symbol: "BTC", tickers: { coinbase: "BTC-USD" } },
+      "adminPlatform:createAsset": { key: "SOL", symbol: "SOL", name: "Solana", network: "Solana", decimals: 9, addressRegex: "^x$", txHashRegex: "^x$", explorerTxUrl: "https://x/{hash}", explorerAddressUrl: "https://x/{address}", memoRequired: false, tickers: { coinbase: "SOL-USD" }, minUsdCents: 100, maxUsdCents: 1000, reason: "reason here" },
+      "adminPlatform:removalCheck": { key: "USDT_TRON" },
+      "adminPlatform:removeAsset": { key: "USDT_TRON", reason: "reason here" },
+      "adminPlatform:restoreAsset": { key: "USDT_TRON", reason: "reason here" },
+      "adminPlatform:setPriceTickers": { key: "USDT_TRON", tickers: { coinbase: "USDT-USD" }, reason: "reason here" },
       "adminPlatform:publishFees": { bands: [{ fromUsdCents: 0, pctBps: 100, minFeeUsdCents: 0 }], reason: "reason here" },
       "adminPlatform:cancelScheduledFees": { effectiveFrom: Date.now() + 1e6, reason: "reason here" },
       "adminSupport:list": {},
@@ -439,7 +445,7 @@ describe("admin-only access", () => {
     let checked = 0;
     for (const [mod, exports] of Object.entries(MODULES)) {
       for (const [name, fn] of Object.entries(exports)) {
-        const f = fn as { isPublic?: boolean; isQuery?: boolean };
+        const f = fn as { isPublic?: boolean; isQuery?: boolean; isAction?: boolean };
         if (!f?.isPublic) continue;
         const key = `${mod}:${name}`;
         const args = ARGS[key];
@@ -447,7 +453,9 @@ describe("admin-only access", () => {
         for (const who of [buyer.client, anon]) {
           const call = f.isQuery
             ? who.query(makeFunctionReference<"query">(key), args as never)
-            : who.mutation(makeFunctionReference<"mutation">(key), args as never);
+            : f.isAction
+              ? who.action(makeFunctionReference<"action">(key), args as never)
+              : who.mutation(makeFunctionReference<"mutation">(key), args as never);
           await expectCode(call, "UNAUTHENTICATED");
         }
         checked++;

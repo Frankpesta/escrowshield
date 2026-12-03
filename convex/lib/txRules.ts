@@ -87,9 +87,19 @@ export function isValidAddress(asset: Pick<Doc<"assets">, "addressRegex">, addre
   }
 }
 
-/** EVM chains use 0x-prefixed hashes; Bitcoin and Tron use 64 bare hex characters. */
-export function isValidTxHash(asset: Pick<Doc<"assets">, "addressRegex">, hash: string): boolean {
+/**
+ * The asset's own tx-hash format when set; otherwise EVM chains use 0x-prefixed hashes and
+ * Bitcoin/Tron 64 bare hex characters (the original built-in assets).
+ */
+export function isValidTxHash(asset: Pick<Doc<"assets">, "addressRegex" | "txHashRegex">, hash: string): boolean {
   const h = hash.trim();
+  if (asset.txHashRegex) {
+    try {
+      return new RegExp(asset.txHashRegex).test(h);
+    } catch {
+      return false;
+    }
+  }
   return asset.addressRegex.includes("0x") ? /^0x[a-fA-F0-9]{64}$/.test(h) : /^[a-fA-F0-9]{64}$/.test(h);
 }
 

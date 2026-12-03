@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useMutation } from "convex/react";
+import { ConvexError } from "convex/values";
 import { ExternalLink, Plus, Trash2 } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
@@ -10,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, Empty, Facts, FormDialog, Loading, PageHeader, Tag, usd } from "@/components/admin/money/shared";
 import { fmtDateTime } from "@/lib/tx-format";
+import { AddAssetDialog } from "./add-asset-dialog";
 import { cn } from "@/lib/utils";
 
 const REASON = { name: "reason", label: "Reason (audit log)", kind: "textarea" as const };
@@ -17,23 +19,93 @@ const toCents = (s: string | undefined) => Math.round(Number((s ?? "").replace(/
 
 // ───────────────────────── Assets ─────────────────────────
 
+type AssetRow = NonNullable<ReturnType<typeof useAuthedQuery<typeof api.adminPlatform.assets>>>[number];
+
+/** Remove: deletes a never-used asset, archives a used one (the dialog says which, up front). */
+function RemoveAsset({ a }: { a: AssetRow }) {
+  const check = useAuthedQuery(api.adminPlatform.removalCheck, { key: a.key });
+  const removeAsset = useMutation(api.adminPlatform.removeAsset);
+  const blocked = !!check?.inProgress;
+  return (
+    <FormDialog
+      trigger={
+        <Button variant="ghost" size="sm" className="text-red-700 hover:bg-red-50 hover:text-red-800">
+          Remove
+        </Button>
+      }
+      title={`Remove ${a.symbol} on ${a.network}`}
+      description={
+        !check
+          ? "Checking where this asset is used…"
+          : blocked
+            ? `${check.inProgress} deal${check.inProgress === 1 ? " is" : "s are"} still in progress with this asset, so it can't be removed yet. Disable it so no new deals use it, and remove it once they finish.`
+            : check.willArchive
+              ? `It was used by ${check.deals} finished deal${check.deals === 1 ? "" : "s"}, so it will be archived rather than deleted: hidden and unusable, but receipts, reports and holdings stay correct. You can restore it later.${check.drafts ? ` ${check.drafts} draft${check.drafts === 1 ? "" : "s"} using it will be deleted.` : ""} Saved payout wallets for it are removed.`
+              : `It has never been used, so it will be deleted.${check.drafts ? ` ${check.drafts} draft${check.drafts === 1 ? "" : "s"} using it will be deleted too.` : ""} Saved payout wallets for it are removed.`
+      }
+      tone="danger"
+      fields={blocked || !check ? [] : [REASON]}
+      submitLabel={check?.willArchive ? "Archive asset" : "Delete asset"}
+      success={check?.willArchive ? "Asset archived" : "Asset deleted"}
+      onSubmit={async (v) => {
+        if (blocked || !check) throw new ConvexError({ message: "This asset can't be removed while deals using it are in progress." });
+        await removeAsset({ key: a.key, reason: v.reason! });
+      }}
+    />
+  );
+}
+
+function ArchivedAssets({ rows }: { rows: AssetRow[] }) {
+  const restore = useMutation(api.adminPlatform.restoreAsset);
+  if (rows.length === 0) return null;
+  return (
+    <Card title={`Archived (${rows.length})`} description="Removed assets that past deals still refer to. Restore one to use it again.">
+      <ul className="divide-y">
+        {rows.map((a) => (
+          <li key={a.key} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+            <span className="text-sm">
+              <span className="font-medium text-navy-900">{a.symbol}</span> <span className="text-muted-foreground">· {a.network} · {a.key}</span>
+            </span>
+            <FormDialog
+              trigger={
+                <Button variant="outline" size="sm">
+                  Restore
+                </Button>
+              }
+              title={`Restore ${a.symbol} on ${a.network}`}
+              description="It comes back disabled. Check its receiving address before enabling it."
+              fields={[REASON]}
+              submitLabel="Restore"
+              success="Asset restored"
+              onSubmit={(v) => restore({ key: a.key, reason: v.reason! })}
+            />
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 export function AssetsAdmin() {
-  const rows = useAuthedQuery(api.adminPlatform.assets);
+  const all = useAuthedQuery(api.adminPlatform.assets);
   const update = useMutation(api.adminPlatform.updateAsset);
+  const setTickers = useMutation(api.adminPlatform.setPriceTickers);
+  const rows = all?.filter((a) => !a.archived);
   return (
     <div className="space-y-6">
       <PageHeader
         title="Crypto assets"
-        description="Which assets and networks buyers can pay with, the company address each payment goes to, and deal size limits."
+        description="Which coins and networks buyers can pay with, the company address each payment goes to, and deal size limits."
+        actions={<AddAssetDialog />}
       />
       {rows === undefined ? (
         <Loading rows={4} />
       ) : rows.length === 0 ? (
         <Card>
-          <Empty>No assets yet. Run the seed script.</Empty>
+          <Empty>No assets yet. Add one to let buyers pay.</Empty>
         </Card>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           {rows.map((a) => (
             <Card
               key={a.key}
@@ -86,7 +158,14 @@ export function AssetsAdmin() {
                   ],
                   ...(a.memoRequired || a.receivingMemo ? ([["Memo / tag", a.receivingMemo ?? <span className="text-amber-700">Required, not set</span>]] as [string, React.ReactNode][]) : []),
                   ["Deal size", `${usd(a.minUsdCents)} – ${usd(a.maxUsdCents)}`],
-                  ["Price", a.usd ? `$${Number(a.usd).toLocaleString("en-US", { maximumFractionDigits: 6 })}${a.priceUpdatedAt ? ` · ${fmtDateTime(a.priceUpdatedAt)}` : ""}` : "No price yet"],
+                  [
+                    "Price",
+                    a.usd ? (
+                      `$${Number(a.usd).toLocaleString("en-US", { maximumFractionDigits: 6 })}${a.priceUpdatedAt ? ` · ${fmtDateTime(a.priceUpdatedAt)}` : ""}`
+                    ) : (
+                      <span key="np" className="text-amber-700">No price yet (refreshes every minute)</span>
+                    ),
+                  ],
                   ["Awaiting payment", `${a.awaitingPayment} ${a.awaitingPayment === 1 ? "deal" : "deals"}`],
                 ]}
               />
@@ -131,11 +210,31 @@ export function AssetsAdmin() {
                   success="Limits saved"
                   onSubmit={(v) => update({ key: a.key, minUsdCents: toCents(v.min), maxUsdCents: toCents(v.max), reason: v.reason! })}
                 />
+                <FormDialog
+                  trigger={
+                    <Button variant="ghost" size="sm">
+                      Price tickers
+                    </Button>
+                  }
+                  title={`Price feed: ${a.symbol}`}
+                  description="Exchange tickers used to price this coin in US dollars. Coinbase is tried first, then Kraken."
+                  fields={[
+                    { name: "coinbase", label: "Coinbase ticker", mono: true, optional: true, defaultValue: a.priceTickers?.coinbase ?? "", placeholder: `${a.symbol}-USD` },
+                    { name: "kraken", label: "Kraken ticker", mono: true, optional: true, defaultValue: a.priceTickers?.kraken ?? "", placeholder: `${a.symbol}USD` },
+                    REASON,
+                  ]}
+                  submitLabel="Save tickers"
+                  success="Tickers saved; the price refreshes within a minute"
+                  onSubmit={(v) => setTickers({ key: a.key, tickers: { coinbase: v.coinbase || undefined, kraken: v.kraken || undefined }, reason: v.reason! })}
+                />
+                <span className="flex-1" />
+                <RemoveAsset a={a} />
               </div>
             </Card>
           ))}
         </div>
       )}
+      {all && <ArchivedAssets rows={all.filter((a) => a.archived)} />}
     </div>
   );
 }

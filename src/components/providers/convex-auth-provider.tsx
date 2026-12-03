@@ -11,15 +11,27 @@ function getClient(kind: SessionKind) {
 
 type Cached = { jwt: string; expiresAt: number } | null;
 
+/**
+ * Fetches a short-lived Convex JWT for the session cookie. Only a 401/403 means "signed out";
+ * network errors and 5xx (e.g. the server restarting or a route still compiling in dev) are
+ * retried with backoff, so a brief blip right after sign-in doesn't bounce the user to login.
+ */
 async function requestToken(kind: SessionKind): Promise<Cached> {
-  try {
-    const res = await fetch(`/api/auth/token?kind=${kind}`, { cache: "no-store", credentials: "same-origin" });
-    if (!res.ok) return null;
-    const data = (await res.json()) as { jwt: string; expiresAt: number };
-    return { jwt: data.jwt, expiresAt: data.expiresAt };
-  } catch {
-    return null;
+  const delays = [0, 400, 1200, 3000];
+  for (const delay of delays) {
+    if (delay) await new Promise((r) => setTimeout(r, delay));
+    try {
+      const res = await fetch(`/api/auth/token?kind=${kind}`, { cache: "no-store", credentials: "same-origin" });
+      if (res.status === 401 || res.status === 403) return null;
+      if (!res.ok) continue;
+      const data = (await res.json()) as { jwt?: string; expiresAt?: number };
+      if (!data.jwt || !data.expiresAt) continue;
+      return { jwt: data.jwt, expiresAt: data.expiresAt };
+    } catch {
+      // Network error: try again.
+    }
   }
+  return null;
 }
 
 /**

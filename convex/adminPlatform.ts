@@ -1,8 +1,13 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { action, internalQuery, mutation, query, type QueryCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import { fail, requireAdmin } from "./lib/auth";
 import { audit, requireReason } from "./lib/audit";
 import { activeTiers, scheduleProblem } from "./lib/fees";
+import { fetchUsdPrice } from "./lib/priceSources";
+import { QUOTE } from "./lib/quote";
+import { TERMINAL } from "./lib/transitions";
 import { PLACEHOLDER_ADDRESS } from "./lib/txRules";
 
 /** Admin Platform modules (spec §6, plan M7): crypto assets and the fee schedule. */
@@ -20,11 +25,14 @@ export const assets = query({
       {},
     );
     return rows
-      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .sort((a, b) => Number(!!a.archivedAt) - Number(!!b.archivedAt) || a.sortOrder - b.sortOrder)
       .map((a) => {
         const p = prices.get(a.coingeckoId);
         return {
           key: a.key,
+          archived: !!a.archivedAt,
+          decimals: a.decimals,
+          priceTickers: a.priceTickers ?? null,
           symbol: a.symbol,
           name: a.name,
           network: a.network,
@@ -90,6 +98,13 @@ export const updateAsset = mutation({
     }
     const memoAfter = "receivingMemo" in patch ? patch.receivingMemo : asset.receivingMemo;
     if ((patch.enabled ?? asset.enabled) && asset.memoRequired && !memoAfter) fail("INVALID", `${asset.symbol} on ${asset.network} needs a receiving memo/tag before it can be enabled.`);
+    if (patch.enabled === true) {
+      if (asset.archivedAt) fail("INVALID_STATE", "Restore this asset before enabling it.");
+      const price = await ctx.db.query("prices").withIndex("by_coingeckoId", (q) => q.eq("coingeckoId", asset.coingeckoId)).unique();
+      if (!price || Date.now() - price.updatedAt > QUOTE.maxPriceAge) {
+        fail("NO_PRICE", "There's no live price for this asset yet, so buyers couldn't get a quote. Check its price tickers and wait a minute for the next price refresh.");
+      }
+    }
     const addressAfter = String(patch.receivingAddress ?? asset.receivingAddress);
     if (patch.enabled === true && addressAfter === PLACEHOLDER_ADDRESS && process.env.DEV_ALLOW_PLACEHOLDER_ADDRESSES !== "true") {
       fail("INVALID_ADDRESS", "Set a real receiving address before enabling this asset.");
@@ -98,6 +113,219 @@ export const updateAsset = mutation({
     const before = Object.fromEntries(Object.keys(patch).map((k) => [k, (asset as Record<string, unknown>)[k]]));
     await ctx.db.patch(asset._id, { ...patch, updatedAt: Date.now() });
     await audit(ctx, admin, { action: "asset.update", entityType: "asset", entityId: key, before, after: patch, reason });
+  },
+});
+
+// ───────────────────────── Adding and removing assets ─────────────────────────
+
+const KEY_RE = /^[A-Z0-9]{2,12}(_[A-Z0-9]{2,12})?$/;
+const SYMBOL_RE = /^[A-Z0-9]{2,10}$/;
+const TICKER_RE = /^[A-Za-z0-9.-]{3,24}$/;
+
+function regexProblem(label: string, re: string): string | null {
+  if (!re.startsWith("^") || !re.endsWith("$")) return `${label} must start with ^ and end with $ so it matches the whole value.`;
+  if (re.length > 300) return `${label} is too long.`;
+  try {
+    new RegExp(re);
+    return null;
+  } catch {
+    return `${label} isn't a valid regular expression.`;
+  }
+}
+
+function urlProblem(label: string, url: string, placeholder: "{hash}" | "{address}"): string | null {
+  if (!/^https:\/\/[^\s]+$/.test(url)) return `${label} must be an https:// link.`;
+  if (!url.includes(placeholder)) return `${label} must contain ${placeholder}.`;
+  return null;
+}
+
+const tickersV = v.object({ coinbase: v.optional(v.string()), kraken: v.optional(v.string()) });
+
+function cleanTickers(t: { coinbase?: string; kraken?: string }) {
+  const coinbase = t.coinbase?.trim() || undefined;
+  const kraken = t.kraken?.trim() || undefined;
+  if (!coinbase && !kraken) fail("INVALID", "Give at least one price ticker (Coinbase or Kraken).");
+  for (const x of [coinbase, kraken]) if (x && !TICKER_RE.test(x)) fail("INVALID", `"${x}" doesn't look like an exchange ticker (e.g. SOL-USD or SOLUSD).`);
+  return { coinbase, kraken };
+}
+
+export const assertAdmin = internalQuery({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    return true;
+  },
+});
+
+/**
+ * Looks the price up on the exchanges before an asset is added, so an admin can't add a coin
+ * the price feed can't quote. Nothing is saved.
+ */
+export const checkPrice = action({
+  args: { symbol: v.string(), tickers: tickersV },
+  handler: async (ctx, a): Promise<{ ok: true; usd: string; source: string } | { ok: false; error: string }> => {
+    await ctx.runQuery(internal.adminPlatform.assertAdmin, {});
+    const tickers = cleanTickers(a.tickers);
+    const p = await fetchUsdPrice(a.symbol.trim().toUpperCase(), tickers);
+    return p ? { ok: true, usd: p.usd, source: p.source } : { ok: false, error: "Neither Coinbase nor Kraken returned a USD price for those tickers." };
+  },
+});
+
+/** New assets start disabled: set the receiving address, wait for a live price, then enable. */
+export const createAsset = mutation({
+  args: {
+    key: v.string(),
+    symbol: v.string(),
+    name: v.string(),
+    network: v.string(),
+    decimals: v.number(),
+    addressRegex: v.string(),
+    txHashRegex: v.string(),
+    explorerTxUrl: v.string(),
+    explorerAddressUrl: v.string(),
+    memoRequired: v.boolean(),
+    tickers: tickersV,
+    minUsdCents: v.number(),
+    maxUsdCents: v.number(),
+    reason: v.string(),
+  },
+  handler: async (ctx, a) => {
+    const admin = await requireAdmin(ctx);
+    const reason = requireReason(a.reason);
+    const key = a.key.trim().toUpperCase();
+    const symbol = a.symbol.trim().toUpperCase();
+    const name = a.name.trim();
+    const network = a.network.trim();
+    if (!KEY_RE.test(key)) fail("INVALID", "The key must be like USDT_TRON: capital letters and digits, one optional underscore.");
+    if (!SYMBOL_RE.test(symbol)) fail("INVALID", "The symbol must be 2–10 capital letters or digits.");
+    if (name.length < 2 || name.length > 40) fail("INVALID", "The name must be 2–40 characters.");
+    if (network.length < 2 || network.length > 40) fail("INVALID", "The network name must be 2–40 characters.");
+    if (!Number.isInteger(a.decimals) || a.decimals < 0 || a.decimals > 30) fail("INVALID", "Decimals must be a whole number from 0 to 30.");
+    const problem =
+      regexProblem("The address format", a.addressRegex.trim()) ??
+      regexProblem("The transaction hash format", a.txHashRegex.trim()) ??
+      urlProblem("The explorer transaction link", a.explorerTxUrl.trim(), "{hash}") ??
+      urlProblem("The explorer address link", a.explorerAddressUrl.trim(), "{address}");
+    if (problem) fail("INVALID", problem);
+    if (![a.minUsdCents, a.maxUsdCents].every((n) => Number.isInteger(n) && n > 0) || a.minUsdCents < 100 || a.maxUsdCents <= a.minUsdCents) {
+      fail("INVALID", "Set a minimum of at least $1 and a maximum above it.");
+    }
+    const tickers = cleanTickers(a.tickers);
+    if (await ctx.db.query("assets").withIndex("by_key", (q) => q.eq("key", key)).unique()) fail("TAKEN", `An asset with key ${key} already exists.`);
+
+    const all = await ctx.db.query("assets").collect();
+    // Assets with the same symbol share one price row (USDT on Tron and on BSC).
+    const sameSymbol = all.find((x) => x.symbol === symbol);
+    const now = Date.now();
+    await ctx.db.insert("assets", {
+      key,
+      symbol,
+      name,
+      network,
+      decimals: a.decimals,
+      coingeckoId: sameSymbol?.coingeckoId ?? `sym:${symbol.toLowerCase()}`,
+      priceTickers: tickers,
+      enabled: false,
+      receivingAddress: PLACEHOLDER_ADDRESS,
+      memoRequired: a.memoRequired,
+      minUsdCents: a.minUsdCents,
+      maxUsdCents: a.maxUsdCents,
+      explorerTxUrl: a.explorerTxUrl.trim(),
+      explorerAddressUrl: a.explorerAddressUrl.trim(),
+      addressRegex: a.addressRegex.trim(),
+      txHashRegex: a.txHashRegex.trim(),
+      sortOrder: Math.max(-1, ...all.map((x) => x.sortOrder)) + 1,
+      updatedAt: now,
+    });
+    await audit(ctx, admin, { action: "asset.create", entityType: "asset", entityId: key, after: { symbol, network, decimals: a.decimals, tickers }, reason });
+    return key;
+  },
+});
+
+/** Deals and ledger entries that still refer to an asset. */
+async function usageOf(ctx: QueryCtx, asset: Doc<"assets">) {
+  const deals = await ctx.db.query("transactions").withIndex("by_asset", (q) => q.eq("assetKey", asset.key)).collect();
+  const ledger = await ctx.db.query("holdingsLedger").withIndex("by_asset_at", (q) => q.eq("assetKey", asset.key)).first();
+  return { deals: deals.length, inProgress: deals.filter((t) => t.status !== "draft" && !TERMINAL.includes(t.status)).length, drafts: deals.filter((t) => t.status === "draft"), ledger: !!ledger };
+}
+
+export const removalCheck = query({
+  args: { key: v.string() },
+  handler: async (ctx, { key }) => {
+    await requireAdmin(ctx);
+    const asset = await ctx.db.query("assets").withIndex("by_key", (q) => q.eq("key", key)).unique();
+    if (!asset) return null;
+    const u = await usageOf(ctx, asset);
+    return { deals: u.deals - u.drafts.length, inProgress: u.inProgress, drafts: u.drafts.length, willArchive: u.deals - u.drafts.length > 0 || u.ledger };
+  },
+});
+
+/**
+ * Removes an asset. Never used → deleted. Used by finished deals or the holdings ledger →
+ * archived (hidden, can't be enabled) so receipts, reports and holdings stay correct.
+ * Refused while a deal on this asset is still in progress. Drafts using it are deleted, and
+ * saved payout wallets for it are removed.
+ */
+export const removeAsset = mutation({
+  args: { key: v.string(), reason: v.string() },
+  handler: async (ctx, a) => {
+    const admin = await requireAdmin(ctx);
+    const reason = requireReason(a.reason);
+    const asset = await ctx.db.query("assets").withIndex("by_key", (q) => q.eq("key", a.key)).unique();
+    if (!asset) fail("NOT_FOUND", "Asset not found.");
+    const u = await usageOf(ctx, asset);
+    if (u.inProgress) {
+      fail("IN_USE", `${u.inProgress} deal${u.inProgress === 1 ? " is" : "s are"} still in progress with this asset. Disable it now so no new deals use it, and remove it once they finish.`);
+    }
+    for (const d of u.drafts) await ctx.db.delete(d._id);
+    for (const w of await ctx.db.query("payoutWallets").collect()) {
+      if (w.assetKey === asset.key && w.status === "active") await ctx.db.patch(w._id, { status: "removed" });
+    }
+    const archive = u.deals - u.drafts.length > 0 || u.ledger;
+    if (archive) await ctx.db.patch(asset._id, { archivedAt: Date.now(), enabled: false, updatedAt: Date.now() });
+    else {
+      await ctx.db.delete(asset._id);
+      // Drop its price row unless another asset shares it (USDT on two networks).
+      const shared = (await ctx.db.query("assets").collect()).some((x) => x.coingeckoId === asset.coingeckoId);
+      if (!shared) {
+        const price = await ctx.db.query("prices").withIndex("by_coingeckoId", (q) => q.eq("coingeckoId", asset.coingeckoId)).unique();
+        if (price) await ctx.db.delete(price._id);
+      }
+    }
+    await audit(ctx, admin, {
+      action: archive ? "asset.archive" : "asset.delete",
+      entityType: "asset",
+      entityId: asset.key,
+      before: { symbol: asset.symbol, network: asset.network, enabled: asset.enabled, receivingAddress: asset.receivingAddress },
+      reason,
+    });
+    return { archived: archive };
+  },
+});
+
+export const restoreAsset = mutation({
+  args: { key: v.string(), reason: v.string() },
+  handler: async (ctx, a) => {
+    const admin = await requireAdmin(ctx);
+    const reason = requireReason(a.reason);
+    const asset = await ctx.db.query("assets").withIndex("by_key", (q) => q.eq("key", a.key)).unique();
+    if (!asset?.archivedAt) fail("NOT_FOUND", "No archived asset with that key.");
+    await ctx.db.patch(asset._id, { archivedAt: undefined, updatedAt: Date.now() });
+    await audit(ctx, admin, { action: "asset.restore", entityType: "asset", entityId: asset.key, reason });
+  },
+});
+
+/** Change the exchange tickers used for an asset's price. */
+export const setPriceTickers = mutation({
+  args: { key: v.string(), tickers: tickersV, reason: v.string() },
+  handler: async (ctx, a) => {
+    const admin = await requireAdmin(ctx);
+    const reason = requireReason(a.reason);
+    const asset = await ctx.db.query("assets").withIndex("by_key", (q) => q.eq("key", a.key)).unique();
+    if (!asset) fail("NOT_FOUND", "Asset not found.");
+    const tickers = cleanTickers(a.tickers);
+    await ctx.db.patch(asset._id, { priceTickers: tickers, updatedAt: Date.now() });
+    await audit(ctx, admin, { action: "asset.price_tickers", entityType: "asset", entityId: asset.key, before: asset.priceTickers, after: tickers, reason });
   },
 });
 

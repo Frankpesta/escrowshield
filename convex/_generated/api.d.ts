@@ -48,6 +48,7 @@ import type * as lib_fees from "../lib/fees.js";
 import type * as lib_files from "../lib/files.js";
 import type * as lib_kycValidation from "../lib/kycValidation.js";
 import type * as lib_money from "../lib/money.js";
+import type * as lib_networks from "../lib/networks.js";
 import type * as lib_notificationCatalogue from "../lib/notificationCatalogue.js";
 import type * as lib_notify from "../lib/notify.js";
 import type * as lib_priceSources from "../lib/priceSources.js";
@@ -128,6 +129,7 @@ declare const fullApi: ApiFromModules<{
   "lib/files": typeof lib_files;
   "lib/kycValidation": typeof lib_kycValidation;
   "lib/money": typeof lib_money;
+  "lib/networks": typeof lib_networks;
   "lib/notificationCatalogue": typeof lib_notificationCatalogue;
   "lib/notify": typeof lib_notify;
   "lib/priceSources": typeof lib_priceSources;

@@ -266,6 +266,7 @@ export default defineSchema({
     .index("by_inviteTokenHash", ["inviteTokenHash"])
     .index("by_inviteEmail", ["inviteEmail"])
     .index("by_paymentTxHash", ["paymentTxHash"])
+    .index("by_asset", ["assetKey"])
     .searchIndex("search_title", { searchField: "title", filterFields: ["status"] }),
 
   termsVersions: defineTable({
@@ -420,6 +421,12 @@ export default defineSchema({
     explorerTxUrl: v.string(), // contains {hash}
     explorerAddressUrl: v.string(), // contains {address}
     addressRegex: v.string(),
+    /** Tx hash format; when absent, EVM-style or 64-hex is inferred from the address format. */
+    txHashRegex: v.optional(v.string()),
+    /** Exchange tickers for the price feed; when absent, the built-in list by symbol is used. */
+    priceTickers: v.optional(v.object({ coinbase: v.optional(v.string()), kraken: v.optional(v.string()) })),
+    /** Removed by an admin but kept because deals or the ledger refer to it. */
+    archivedAt: v.optional(v.number()),
     sortOrder: v.number(),
     updatedAt: v.number(),
   })

@@ -16,7 +16,7 @@ export const refresh = internalAction({
     const tracked = await ctx.runQuery(internal.prices.tracked, {});
     if (tracked.length === 0) return;
     const results = await Promise.all(
-      tracked.map(async ({ coingeckoId, symbol }) => ({ coingeckoId, point: await fetchUsdPrice(symbol) })),
+      tracked.map(async ({ coingeckoId, symbol, tickers }) => ({ coingeckoId, point: await fetchUsdPrice(symbol, tickers) })),
     );
     const rows = results.flatMap(({ coingeckoId, point }) =>
       point ? [{ coingeckoId, usd: point.usd, change24h: point.change24h }] : [],
@@ -29,10 +29,11 @@ export const refresh = internalAction({
 export const tracked = internalQuery({
   args: {},
   handler: async (ctx) => {
-    const assets = await ctx.db.query("assets").collect();
-    const byId = new Map<string, string>();
-    for (const a of assets) if (!byId.has(a.coingeckoId)) byId.set(a.coingeckoId, a.symbol);
-    return [...byId].map(([coingeckoId, symbol]) => ({ coingeckoId, symbol }));
+    // Archived assets aren't priced; disabled ones are, so an admin can see the price before enabling.
+    const assets = (await ctx.db.query("assets").collect()).filter((a) => !a.archivedAt);
+    const byId = new Map<string, { symbol: string; tickers?: { coinbase?: string; kraken?: string } }>();
+    for (const a of assets) if (!byId.has(a.coingeckoId)) byId.set(a.coingeckoId, { symbol: a.symbol, tickers: a.priceTickers });
+    return [...byId].map(([coingeckoId, x]) => ({ coingeckoId, ...x }));
   },
 });
 
@@ -50,6 +51,9 @@ export const store = internalMutation({
       if (existing) await ctx.db.patch(existing._id, { usd: r.usd, change24h: r.change24h, updatedAt: now });
       else await ctx.db.insert("prices", { ...r, updatedAt: now });
     }
+    // Prices no asset uses any more (a deleted asset) are dropped.
+    const used = new Set((await ctx.db.query("assets").collect()).map((a) => a.coingeckoId));
+    for (const p of await ctx.db.query("prices").collect()) if (!used.has(p.coingeckoId)) await ctx.db.delete(p._id);
   },
 });
 

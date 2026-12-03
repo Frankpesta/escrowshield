@@ -91,7 +91,7 @@ export function ReportsAdmin() {
         <Loading rows={5} />
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatTile label="Funded volume" value={fmtUsdFull(total.funded)} footer={<span className="text-xs text-muted-foreground">Last {months} months</span>} />
             <StatTile label="Fees earned" value={fmtUsdFull(total.fees)} />
             <StatTile label="Deals funded" value={total.deals.toLocaleString()} />
@@ -133,7 +133,7 @@ export function ReportsAdmin() {
               </Table>
             </div>
           </Card>
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <Card title="Funded deals by asset" description="Hover a row for the volume.">
               <BarList
                 items={r.byAsset.map((a) => ({ key: a.key, label: assetShort(a.key), value: a.deals, hint: fmtUsdFull(a.fundedUsdCents) }))}

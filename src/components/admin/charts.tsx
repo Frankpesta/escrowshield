@@ -86,8 +86,8 @@ export function AreaChart({
   const y = (v: number) => m.t + h - (v / top) * h;
   const line = data.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(d.y).toFixed(1)}`).join("");
   const area = data.length ? `${line}L${x(data.length - 1).toFixed(1)},${m.t + h}L${x(0).toFixed(1)},${m.t + h}Z` : "";
-  // Up to ~6 x labels, always including the last day.
-  const every = Math.max(1, Math.ceil(data.length / Math.max(2, Math.floor(w / 90))));
+  // About one x label per 90 px (just the last day on very narrow screens), always including the last day.
+  const every = Math.max(1, Math.ceil(data.length / Math.max(1, Math.floor(w / 90))));
   const xLabels = data.map((_, i) => i).filter((i) => (data.length - 1 - i) % every === 0);
 
   function pick(clientX: number, rect: DOMRect) {
@@ -100,9 +100,9 @@ export function AreaChart({
 
   return (
     <div className="space-y-2">
-      <div ref={wrap} className={cn("relative transition-opacity", dim && "opacity-50")}>
+      <div ref={wrap} className={cn("relative w-full min-w-0 transition-opacity", dim && "opacity-50")}>
         {width > 0 && (
-          <svg width={width} height={height} role="img" aria-label={`${label}. Total ${formatValue(total)} over ${data.length} days.`} className="block overflow-visible">
+          <svg width={width} height={height} role="img" aria-label={`${label}. Total ${formatValue(total)} over ${data.length} days.`} className="block max-w-full overflow-visible">
             <defs>
               <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
                 <stop offset="0%" stopColor={SERIES} stopOpacity={0.14} />
@@ -158,7 +158,7 @@ export function AreaChart({
           <div
             role="status"
             className="pointer-events-none absolute z-10 min-w-36 rounded-lg border bg-white px-3 py-2 text-sm shadow-lg"
-            style={{ left: Math.min(Math.max(x(active) - 72, 0), width - 150), top: Math.max(0, y(a.y) - 72) }}
+            style={{ left: Math.max(0, Math.min(x(active) - 72, width - 150)), top: Math.max(0, y(a.y) - 72) }}
           >
             <p className="text-base font-semibold text-navy-900 tabular-nums">{formatValue(a.y)}</p>
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -222,11 +222,11 @@ export function BarList({ items, emptyText = "Nothing to show." }: { items: { ke
                   />
                 )}
               </span>
-              <span className="w-8 text-right text-sm font-semibold text-navy-900 tabular-nums">{it.value}</span>
+              <span className="min-w-8 shrink-0 text-right text-sm font-semibold text-navy-900 tabular-nums">{it.value}</span>
             </span>
           </>
         );
-        const cls = "group grid grid-cols-[minmax(0,10rem)_1fr] items-center gap-3 rounded-md px-2 py-1.5";
+        const cls = "group grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] items-center gap-3 rounded-md px-2 py-1.5 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]";
         return (
           <li key={it.key}>
             {it.href ? (

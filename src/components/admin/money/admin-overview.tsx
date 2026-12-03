@@ -137,14 +137,14 @@ function Dashboard({ d, stale }: { d: Dash; stale: boolean }) {
 
   return (
     <div className={cn("space-y-6 transition-opacity", stale && "opacity-60")}>
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile label="Volume funded" value={fmtUsdCompact(c.fundedUsdCents)} current={c.fundedUsdCents} previous={p.fundedUsdCents} periodLabel={prevLabel} icon={<Landmark className="size-4" />} />
         <StatTile label="Fees earned" value={fmtUsdCompact(c.feesUsdCents)} current={c.feesUsdCents} previous={p.feesUsdCents} periodLabel={prevLabel} icon={<Coins className="size-4" />} footer={`${c.settled} deal${c.settled === 1 ? "" : "s"} settled`} />
         <StatTile label="Deals started" value={c.started.toLocaleString("en-US")} current={c.started} previous={p.started} periodLabel={prevLabel} icon={<Rocket className="size-4" />} />
         <StatTile label="Held in escrow now" value={fmtUsdCompact(d.kpis.heldUsdCents)} icon={<ShieldCheck className="size-4" />} footer="USD value of confirmed payments not yet settled" />
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <Card title="Funded volume per day" description="USD price of deals whose payment was confirmed, by day.">
           <AreaChart data={series} label="Funded volume per day" dim={stale} height={300} />
         </Card>
@@ -153,7 +153,7 @@ function Dashboard({ d, stale }: { d: Dash; stale: boolean }) {
         </Card>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <Card
           title="Recent transactions"
           actions={

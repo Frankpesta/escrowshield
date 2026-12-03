@@ -28,7 +28,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
 
 export function Card({ title, description, actions, children, className }: { title?: ReactNode; description?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-xl border bg-white", className)}>
+    <section className={cn("min-w-0 rounded-xl border bg-white", className)}>
       {(title || actions) && (
         <header className="flex flex-wrap items-start justify-between gap-3 border-b px-5 py-4">
           <div>
