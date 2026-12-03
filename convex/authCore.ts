@@ -11,6 +11,7 @@ import { generateNumericCode, generateToken, hashToken, safeEqual } from "./lib/
 import { JWT_AUDIENCE, LIMITS, SESSION, TIME } from "./lib/constants";
 import * as throttle from "./lib/throttle";
 import { emails } from "./lib/emailTemplates";
+import { alertAdmins } from "./lib/notify";
 
 const kindV = v.union(v.literal("user"), v.literal("admin"));
 const clientV = {
@@ -311,6 +312,12 @@ export const completeLogin = internalMutation({
           entityId: userId,
           ip: client.ip,
           at: Date.now(),
+        });
+        await alertAdmins(ctx, {
+          kind: "admin_new_ip",
+          title: "Admin sign-in from a new IP",
+          body: `@${user?.username ?? "an admin"} signed in to the admin console from ${client.ip}, an address not seen before. If this wasn't expected, revoke their access in Admin team.`,
+          link: "/admin/audit",
         });
       }
     }

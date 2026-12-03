@@ -99,7 +99,9 @@ export function Tag({ children, tone = "neutral" }: { children: ReactNode; tone?
 export type FieldSpec = {
   name: string;
   label: string;
-  kind?: "text" | "textarea";
+  kind?: "text" | "textarea" | "choice";
+  /** For kind "choice": segmented buttons. */
+  options?: { value: string; label: string }[];
   placeholder?: string;
   hint?: ReactNode;
   optional?: boolean;
@@ -196,7 +198,28 @@ export function FormDialog({
                   </button>
                 )}
               </div>
-              {f.kind === "textarea" ? (
+              {f.kind === "choice" ? (
+                <div role="radiogroup" aria-label={f.label} className="flex flex-wrap gap-2">
+                  {f.options?.map((o) => {
+                    const on = values[f.name] === o.value;
+                    return (
+                      <button
+                        key={o.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => setValues((v) => ({ ...v, [f.name]: o.value }))}
+                        className={cn(
+                          "rounded-lg border px-3 py-1.5 text-sm font-medium transition-colors",
+                          on ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "bg-white text-muted-foreground hover:text-navy-900",
+                        )}
+                      >
+                        {o.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : f.kind === "textarea" ? (
                 <Textarea
                   id={`fd-${f.name}`}
                   value={values[f.name] ?? ""}

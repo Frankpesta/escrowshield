@@ -110,6 +110,12 @@ export const overview = query({
         .withIndex("by_status", (q) => q.eq("status", "pending"))
         .take(1000)
     ).length;
+    const supportOpen = (
+      await ctx.db
+        .query("supportTickets")
+        .withIndex("by_status", (q) => q.eq("status", "open"))
+        .take(1000)
+    ).length;
     const kill = await ctx.db.query("settings").withIndex("by_key", (q) => q.eq("key", "kill.pauseNewDeals")).unique();
     const maint = await ctx.db.query("settings").withIndex("by_key", (q) => q.eq("key", "kill.maintenance")).unique();
     return {
@@ -118,7 +124,7 @@ export const overview = query({
       kycPending,
       activeDeals: funded.n + delivered.n,
       kill: { pauseNewDeals: !!kill?.value, maintenance: !!maint?.value },
-      badges: { payments: submitted.n, queue: accepted.n + refundsDue + pendingSettlements, kyc: kycPending, disputes: disputesWaiting },
+      badges: { payments: submitted.n, queue: accepted.n + refundsDue + pendingSettlements, kyc: kycPending, disputes: disputesWaiting, support: supportOpen },
     };
   },
 });
@@ -256,5 +262,84 @@ export const dashboard = query({
       ),
       activity,
     };
+  },
+});
+
+/**
+ * Reports module (plan M7): month-by-month figures for the last 12 months, plus breakdowns by
+ * asset and by category over the chosen months. Funded volume is the deal price on payment
+ * confirmation; fees are counted when a release is marked paid (full refunds return the fee).
+ */
+export const monthly = query({
+  args: { months: v.optional(v.number()), tzOffsetMinutes: v.number() },
+  handler: async (ctx, a) => {
+    await requireAdmin(ctx);
+    const months = Math.min(Math.max(Math.round(a.months ?? 12), 1), 24);
+    const tz = Math.max(-14 * 60, Math.min(14 * 60, Math.round(a.tzOffsetMinutes))) * 60_000;
+    const local = new Date(Date.now() + tz);
+    const monthStart = (y: number, m: number) => Date.UTC(y, m, 1) - tz;
+    const buckets = Array.from({ length: months }, (_, i) => {
+      const m = local.getUTCMonth() - (months - 1 - i);
+      const start = monthStart(local.getUTCFullYear(), m);
+      return {
+        start,
+        end: monthStart(local.getUTCFullYear(), m + 1),
+        dealsStarted: 0,
+        dealsFunded: 0,
+        fundedUsdCents: 0,
+        released: 0,
+        refunded: 0,
+        feesUsdCents: 0,
+        disputes: 0,
+        newUsers: 0,
+        kycApproved: 0,
+      };
+    });
+    const from = buckets[0].start;
+    const find = (at: number) => buckets.find((b) => at >= b.start && at < b.end);
+    const byAsset = new Map<string, { fundedUsdCents: number; deals: number }>();
+    const byCategory = new Map<string, { fundedUsdCents: number; deals: number }>();
+    const txCache = new Map<string, Doc<"transactions"> | null>();
+
+    let scanned = 0;
+    for await (const e of ctx.db.query("txEvents").order("desc")) {
+      if (e.at < from || ++scanned > 100_000) break;
+      const b = find(e.at);
+      if (!b) continue;
+      if (e.type === "dispute") b.disputes++;
+      if (!["payment_confirmed", "send", "mark_released", "mark_refunded"].includes(e.type)) continue;
+      if (!txCache.has(e.txId)) txCache.set(e.txId, await ctx.db.get(e.txId));
+      const tx = txCache.get(e.txId);
+      if (!tx) continue;
+      if (e.type === "send") b.dealsStarted++;
+      if (e.type === "payment_confirmed") {
+        b.dealsFunded++;
+        b.fundedUsdCents += tx.priceUsdCents;
+        for (const [map, key] of [[byAsset, tx.assetKey], [byCategory, tx.category]] as const) {
+          const r = map.get(key) ?? { fundedUsdCents: 0, deals: 0 };
+          r.fundedUsdCents += tx.priceUsdCents;
+          r.deals++;
+          map.set(key, r);
+        }
+      }
+      if (e.type === "mark_released") {
+        b.released++;
+        b.feesUsdCents += tx.feeUsdCents;
+      }
+      if (e.type === "mark_refunded") b.refunded++;
+    }
+    for await (const u of ctx.db.query("users").order("desc")) {
+      if (u._creationTime < from) break;
+      if (u.isAdminAccount) continue;
+      const b = find(u._creationTime);
+      if (b) b.newUsers++;
+    }
+    for (const u of await ctx.db.query("users").withIndex("by_kycStatus", (q) => q.eq("kycStatus", "approved")).collect()) {
+      const b = u.kycApprovedAt ? find(u.kycApprovedAt) : undefined;
+      if (b) b.kycApproved++;
+    }
+    const sorted = (m: Map<string, { fundedUsdCents: number; deals: number }>) =>
+      [...m.entries()].map(([key, r]) => ({ key, ...r })).sort((x, y) => y.fundedUsdCents - x.fundedUsdCents);
+    return { months: buckets, byAsset: sorted(byAsset), byCategory: sorted(byCategory), truncated: scanned > 100_000 };
   },
 });

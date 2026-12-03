@@ -8,6 +8,7 @@ import { v } from "convex/values";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { applyTransition } from "./lib/transitions";
+import { notifyUser } from "./lib/notify";
 
 function devOnly() {
   if (!(process.env.APP_URL ?? "").startsWith("http://localhost")) throw new Error("Dev deployments only.");
@@ -38,6 +39,21 @@ export const removeTestAccounts = internalMutation({
   handler: async (ctx) => {
     devOnly();
     const users = (await ctx.db.query("users").collect()).filter((u) => u.email.endsWith("@example.com"));
+    // Admin alerts about test users or test deals sit in real admins' feeds too: clear those first.
+    const names = users.flatMap((u) => [`@${u.username}`, `${u.username}:`, u.email]);
+    const tickets = (await ctx.db.query("supportTickets").collect()).filter((t) => t.email.endsWith("@example.com"));
+    const ticketLinks = tickets.map((t) => `/admin/support?id=${t._id}`);
+    const testTx = new Set<string>();
+    for (const u of users) {
+      for (const t of await ctx.db.query("transactions").withIndex("by_buyer_status", (q) => q.eq("buyerId", u._id)).collect()) testTx.add(t._id);
+      for (const t of await ctx.db.query("transactions").withIndex("by_seller_status", (q) => q.eq("sellerId", u._id)).collect()) testTx.add(t._id);
+    }
+    for (const n of await ctx.db.query("notifications").collect()) {
+      if (!n.type.startsWith("admin.")) continue;
+      const text = `${n.title} ${n.body}`;
+      if ((n.txId && testTx.has(n.txId)) || names.some((x) => text.includes(x)) || text.includes("ES-DEMO") || ticketLinks.includes(n.link ?? "")) await ctx.db.delete(n._id);
+    }
+    for (const t of tickets) await ctx.db.delete(t._id);
     let deals = 0;
     for (const u of users) {
       const txs = [
@@ -59,6 +75,7 @@ export const removeTestAccounts = internalMutation({
         await ctx.db.delete(k._id);
       }
       for (const n of await ctx.db.query("notifications").withIndex("by_user_at", (q) => q.eq("userId", u._id)).collect()) await ctx.db.delete(n._id);
+      for (const np of await ctx.db.query("notificationPrefs").withIndex("by_user", (q) => q.eq("userId", u._id)).collect()) await ctx.db.delete(np._id);
       for (const w of await ctx.db.query("payoutWallets").withIndex("by_user", (q) => q.eq("userId", u._id)).collect()) await ctx.db.delete(w._id);
       for (const r of await ctx.db.query("riskEvents").withIndex("by_user", (q) => q.eq("userId", u._id)).collect()) await ctx.db.delete(r._id);
       await ctx.db.delete(u._id);
@@ -204,5 +221,37 @@ export const e2eDemoDeals = internalMutation({
       await ctx.db.insert("txEvents", { txId: e.txId, type: e.type, fromStatus: e.from as never, toStatus: e.to as never, actorType: e.actor, actorId: e.actor === "user" ? seller._id : undefined, at: e.at });
     }
     return { deals: Math.min(a.count, 80), events: events.length };
+  },
+});
+
+/** UI checks: one sample notification per group for a test account (in-app only), plus admin alerts. */
+export const e2eNotifications = internalMutation({
+  args: { email: v.string() },
+  handler: async (ctx, { email }) => {
+    devOnly();
+    if (!email.endsWith("@example.com")) throw new Error("Test accounts only.");
+    const u = await ctx.db
+      .query("users")
+      .withIndex("by_email", (q) => q.eq("email", email))
+      .unique();
+    if (!u) throw new Error("No such user");
+    const samples = [
+      { type: "payment_confirmed", title: "Payment secured: Premium domain bundle", body: "We confirmed 1,548.75 USDT on Tron. The seller can now deliver." },
+      { type: "chat", title: "New message from @m7seller", body: "Pushed the domain to your registrar, can you check?" },
+      { type: "delivered", title: "Delivered: Premium domain bundle", body: "The seller marked the deal as delivered and uploaded proof. Check it, then accept or open a dispute." },
+      { type: "counter_offer", title: "Counter-offer: Online store", body: "@m7seller proposed new terms: $2,400 instead of $2,000." },
+      { type: "dispute_decided", title: "Dispute decided: Course licence", body: "Refund to buyer. The files didn't match the listing." },
+      { type: "kyc_approved", title: "You're verified", body: "Your identity has been verified. You can now trade." },
+    ];
+    for (const n of samples) await notifyUser(ctx, u._id, { ...n, link: "/app/transactions", email: false });
+    // Sample admin alerts go to test admins only (feed entries, no email).
+    const now = Date.now();
+    for (const a of await ctx.db.query("admins").collect()) {
+      const admin = await ctx.db.get(a.userId);
+      if (!a.active || !admin?.email.endsWith("@example.com")) continue;
+      await ctx.db.insert("notifications", { userId: admin._id, type: "admin.payment_to_confirm", title: "Payment to confirm: ES-DEMO1", body: "The buyer submitted a payment hash. Check it on the explorer.", link: "/admin/payments", at: now });
+      await ctx.db.insert("notifications", { userId: admin._id, type: "admin.dispute_opened", title: "Dispute opened: ES-DEMO2", body: "A buyer opened a dispute on a demo deal.", link: "/admin/disputes", at: now });
+    }
+    return samples.length;
   },
 });

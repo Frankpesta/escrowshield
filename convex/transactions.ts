@@ -15,6 +15,7 @@ import { getSetting } from "./lib/settings";
 import { assertWithinPerDeal } from "./lib/tiers";
 import { formatUsd } from "./lib/money";
 import { category } from "./schema";
+import { rateLimit } from "./lib/rateLimit";
 
 const REF_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -148,6 +149,7 @@ export const send = mutation({
     await assertNewDealsOpen(ctx);
     const tx = await ctx.db.get(id);
     if (!tx || tx.creatorId !== user._id) fail("NOT_FOUND", "Draft not found.");
+    await rateLimit(ctx, "dealSend", user._id);
     const terms = normalizeTerms(snapshotOf(tx));
     const { asset, fees } = await checkTerms(ctx, terms);
     await assertWithinPerDeal(ctx, user, terms.priceUsdCents);
@@ -236,6 +238,7 @@ export const regenerateInvite = mutation({
     if (!p.isCreator || p.otherId || !["pending_acceptance", "negotiating"].includes(p.tx.status)) {
       fail("INVALID_STATE", "This deal has no open invite.");
     }
+    await rateLimit(ctx, "inviteLink", p.user._id);
     const token = generateToken();
     const days = await getSetting(ctx, "timers.inviteDays");
     await ctx.db.patch(id, { inviteTokenHash: hashToken(token), inviteExpiresAt: Date.now() + days * 86_400_000 });

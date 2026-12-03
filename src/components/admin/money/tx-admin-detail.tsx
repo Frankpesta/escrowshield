@@ -329,7 +329,7 @@ function Notes({ txId, notes }: { txId: Id<"transactions">; notes: Detail["notes
   );
 }
 
-function TierControl({ userId, username, tier }: { userId: Id<"users">; username: string; tier: number }) {
+export function TierControl({ userId, username, tier }: { userId: Id<"users">; username: string; tier: number }) {
   const setTier = useMutation(api.adminRisk.setTier);
   return (
     <FormDialog

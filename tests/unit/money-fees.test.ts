@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeTiers, computeFees, tierFor, type FeeTier } from "../../convex/lib/fees";
+import { activeTiers, computeFees, scheduleProblem, tierFor, type FeeTier } from "../../convex/lib/fees";
 import { formatUnits, parseDecimal, unitsToUsdCents, usdCentsToUnits } from "../../convex/lib/money";
 
 describe("money", () => {
@@ -70,15 +70,28 @@ describe("fees", () => {
     expect(f.sellerReceivesUsdCents).toBe(5_910_000);
   });
 
-  it("uses the latest tier version in force, ignoring future ones", () => {
+  it("uses the latest whole schedule in force, ignoring future ones", () => {
     const now = 1_000;
     const versions: FeeTier[] = [
       ...TIERS,
+      // A later schedule with two bands replaces all three old ones.
       { fromUsdCents: 0, toUsdCents: 500_000, pctBps: 300, minFeeUsdCents: 1_000, effectiveFrom: 500 },
-      { fromUsdCents: 0, toUsdCents: 500_000, pctBps: 100, minFeeUsdCents: 1_000, effectiveFrom: 2_000 },
+      { fromUsdCents: 500_000, pctBps: 200, minFeeUsdCents: 1_000, effectiveFrom: 500 },
+      { fromUsdCents: 0, pctBps: 100, minFeeUsdCents: 1_000, effectiveFrom: 2_000 },
     ];
     const active = activeTiers(versions, now);
-    expect(active).toHaveLength(3);
+    expect(active).toHaveLength(2);
     expect(tierFor(active, 100_000)?.pctBps).toBe(300);
+    expect(tierFor(active, 9_000_000)?.pctBps).toBe(200);
+  });
+
+  it("validates a proposed schedule", () => {
+    const b = (fromUsdCents: number, toUsdCents?: number) => ({ fromUsdCents, toUsdCents, pctBps: 300, minFeeUsdCents: 1_000 });
+    expect(scheduleProblem([b(0, 100_000), b(100_000)])).toBeNull();
+    expect(scheduleProblem([])).toMatch(/at least one/);
+    expect(scheduleProblem([b(100, 100_000), b(100_000)])).toMatch(/start at \$0/);
+    expect(scheduleProblem([b(0, 100_000), b(200_000)])).toMatch(/no gaps/);
+    expect(scheduleProblem([b(0, 100_000), b(100_000, 300_000)])).toMatch(/no upper limit/);
+    expect(scheduleProblem([{ ...b(0), pctBps: 5_000 }])).toMatch(/0% and 20%/);
   });
 });

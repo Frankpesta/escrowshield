@@ -1,10 +1,26 @@
 /**
- * Minimal transactional email layout (§11). Full React Email templates arrive in M7;
- * these keep the same structure: navy header, anti-phishing strip, one emerald button,
- * safety footer, and a plain-text version.
+ * Transactional email layout (§11): navy header, anti-phishing strip, one emerald button,
+ * an optional deal summary card, a safety footer with a help link, and a plain-text version.
+ * Hand-written HTML rather than React Email, so the Convex runtime needs no renderer.
+ * Emails never contain deposit addresses: users read those in the app.
  */
 
 export type Email = { subject: string; text: string; html: string };
+
+type Tone = "neutral" | "info" | "warning" | "success" | "danger" | "action";
+/** Deal summary card (ref, title, amount, asset, status pill), same colours as the app. */
+export type TxCard = { ref: string; title: string; amount: string; asset: string; status: string; tone: Tone };
+
+const TONE_STYLE: Record<Tone, string> = {
+  neutral: "background:#F1F5F9;color:#334155",
+  info: "background:#EFF6FF;color:#1E40AF",
+  warning: "background:#FFFBEB;color:#92400E",
+  success: "background:#ECFDF5;color:#065F46",
+  danger: "background:#FEF2F2;color:#991B1B",
+  action: "background:#0F2350;color:#FFFFFF",
+};
+
+const helpUrl = () => `${process.env.APP_URL ?? "http://localhost:3000"}/help`;
 
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -15,6 +31,8 @@ function layout(opts: {
   code?: string;
   button?: { label: string; url: string };
   antiPhishingCode?: string;
+  card?: TxCard;
+  list?: { label: string; value: string }[];
 }): string {
   const phishing = opts.antiPhishingCode
     ? `<div style="background:#0F2350;color:#A7F3D0;font:12px Inter,Arial,sans-serif;padding:8px 24px">Your anti-phishing code: <strong>${esc(opts.antiPhishingCode)}</strong></div>`
@@ -25,6 +43,23 @@ function layout(opts: {
   const button = opts.button
     ? `<p style="margin:28px 0"><a href="${esc(opts.button.url)}" style="background:#047857;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font:600 15px Inter,Arial,sans-serif;display:inline-block">${esc(opts.button.label)}</a></p>`
     : "";
+  const c = opts.card;
+  const card = c
+    ? `<div style="border:1px solid #E2E8F0;border-radius:12px;padding:14px 16px;margin:20px 0">
+<div style="font:12px 'JetBrains Mono',monospace;color:#64748B">${esc(c.ref)}</div>
+<div style="font:600 15px Inter,Arial,sans-serif;color:#0B1830;margin:4px 0 8px">${esc(c.title)}</div>
+<div style="font:14px Inter,Arial,sans-serif;color:#1E293B">${esc(c.amount)} <span style="color:#64748B">· ${esc(c.asset)}</span></div>
+<span style="display:inline-block;margin-top:10px;padding:3px 10px;border-radius:999px;font:600 12px Inter,Arial,sans-serif;${TONE_STYLE[c.tone]}">${esc(c.status)}</span>
+</div>`
+    : "";
+  const list = opts.list?.length
+    ? `<table role="presentation" style="width:100%;border-collapse:collapse;margin:16px 0">${opts.list
+        .map(
+          (r) =>
+            `<tr><td style="padding:8px 0;border-bottom:1px solid #E2E8F0;color:#475569">${esc(r.label)}</td><td style="padding:8px 0;border-bottom:1px solid #E2E8F0;text-align:right;font-weight:600;color:#0B1830">${esc(r.value)}</td></tr>`,
+        )
+        .join("")}</table>`
+    : "";
   return `<!doctype html><html><body style="margin:0;background:#F6F8FB">
 <div style="max-width:560px;margin:0 auto;padding:24px 12px">
 <div style="background:#0B1830;color:#fff;padding:18px 24px;border-radius:14px 14px 0 0;font:700 18px 'Space Grotesk',Arial,sans-serif">EscrowShield</div>
@@ -32,10 +67,11 @@ ${phishing}
 <div style="background:#fff;padding:28px 24px;font:15px/1.6 Inter,Arial,sans-serif;color:#1E293B">
 <h1 style="font:700 22px 'Space Grotesk',Arial,sans-serif;color:#0B1830;margin:0 0 12px">${esc(opts.title)}</h1>
 ${opts.paragraphs.map((p) => `<p style="margin:0 0 12px">${esc(p)}</p>`).join("")}
-${code}${button}
+${card}${list}${code}${button}
 </div>
 <div style="padding:16px 24px;font:12px/1.5 Inter,Arial,sans-serif;color:#64748B">
-EscrowShield will never ask for your password, and will never ask you to send crypto anywhere except the payment page of your transaction inside your dashboard.
+EscrowShield will never ask for your password, and will never ask you to send crypto anywhere except the payment page of your transaction inside your dashboard.<br>
+Questions? <a href="${esc(helpUrl())}" style="color:#047857">Visit the help centre</a>.
 </div></div></body></html>`;
 }
 
@@ -125,12 +161,57 @@ export const emails = {
       text: text(title, p, [`Resubmit: ${url}`], apc),
     };
   },
-  txUpdate(title: string, body: string, url: string, apc?: string): Email {
+  txUpdate(title: string, body: string, url: string, apc?: string, card?: TxCard): Email {
     const p = [body];
+    const cardText = card ? ["", `${card.ref} · ${card.title}`, `${card.amount} · ${card.asset}`, `Status: ${card.status}`] : [];
     return {
       subject: title,
-      html: layout({ title, paragraphs: p, button: { label: "Open transaction", url }, antiPhishingCode: apc }),
-      text: text(title, p, [`Open: ${url}`], apc),
+      html: layout({ title, paragraphs: p, card, button: { label: card ? "Open transaction" : "Open EscrowShield", url }, antiPhishingCode: apc }),
+      text: text(title, p, [...cardText, "", `Open: ${url}`], apc),
+    };
+  },
+  chatDigest(o: { from: string; count: number; preview: string; url: string; card?: TxCard }, apc?: string): Email {
+    const title = o.count > 1 ? `${o.count} new messages from @${o.from}` : `New message from @${o.from}`;
+    const p = [`"${o.preview}"`, "Reply in the deal chat. Keep deal talk inside EscrowShield so it counts as evidence if there's a dispute."];
+    return {
+      subject: o.card ? `${title} · ${o.card.title}` : title,
+      html: layout({ title, paragraphs: p, card: o.card, button: { label: "Open chat", url: o.url }, antiPhishingCode: apc }),
+      text: text(title, p, [`Open: ${o.url}`], apc),
+    };
+  },
+  walletChanged(o: { added: boolean; label: string; asset: string; url: string }, apc?: string): Email {
+    const title = o.added ? "A payout wallet was added" : "A payout wallet was removed";
+    const p = [`${o.added ? "Added" : "Removed"}: "${o.label}" (${o.asset}).`, "If this wasn't you, change your password now and contact support."];
+    return {
+      subject: title,
+      html: layout({ title, paragraphs: p, button: { label: "Review payout wallets", url: o.url }, antiPhishingCode: apc }),
+      text: text(title, p, [`Review: ${o.url}`], apc),
+    };
+  },
+  supportReply(o: { topic: string; reply: string; url: string }, apc?: string): Email {
+    const title = "We replied to your support request";
+    const p = [`Topic: ${o.topic}`, o.reply];
+    return {
+      subject: `Re: ${o.topic}`,
+      html: layout({ title, paragraphs: p, button: { label: "View your ticket", url: o.url }, antiPhishingCode: apc }),
+      text: text(title, p, [`View: ${o.url}`], apc),
+    };
+  },
+  adminAlert(o: { title: string; body: string; url: string }): Email {
+    const p = [o.body];
+    return {
+      subject: `[Admin] ${o.title}`,
+      html: layout({ title: o.title, paragraphs: p, button: { label: "Open admin console", url: o.url } }),
+      text: text(o.title, p, [`Open: ${o.url}`]),
+    };
+  },
+  adminDigest(o: { date: string; rows: { label: string; value: string }[]; url: string }): Email {
+    const title = `Daily digest · ${o.date}`;
+    const p = ["Here's what is waiting in the admin console."];
+    return {
+      subject: `[Admin] Daily digest · ${o.date}`,
+      html: layout({ title, paragraphs: p, list: o.rows, button: { label: "Open admin console", url: o.url } }),
+      text: text(title, p, [...o.rows.map((r) => `${r.label}: ${r.value}`), "", `Open: ${o.url}`]),
     };
   },
   dealInvite(o: { from: string; title: string; role: "buyer" | "seller"; price: string; message?: string; url: string }): Email {

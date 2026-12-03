@@ -7,5 +7,6 @@ export const status = query({
   handler: async (ctx) => ({
     pauseNewDeals: !!(await getSetting(ctx, "kill.pauseNewDeals")),
     maintenance: !!(await getSetting(ctx, "kill.maintenance")),
+    banner: (await getSetting(ctx, "site.banner")) as null | { text: string; tone: "info" | "warning" },
   }),
 });

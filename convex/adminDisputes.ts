@@ -181,7 +181,7 @@ export const message = mutation({
     await ctx.db.insert("messages", { txId: tx._id, senderId: admin.user._id, senderType: "admin", body, attachmentIds: [], readBy: [admin.user._id], at: Date.now() });
     await audit(ctx, admin, { action: "tx.message", entityType: "transaction", entityId: tx._id, after: { body } });
     for (const id of [tx.buyerId, tx.sellerId]) {
-      await notifyUser(ctx, id, { type: "chat", title: `Message from EscrowShield: ${tx.title}`, body: body.slice(0, 140), txId: tx._id });
+      await notifyUser(ctx, id, { type: "admin_message", title: `Message from EscrowShield: ${tx.title}`, body: body.slice(0, 140), txId: tx._id });
     }
   },
 });

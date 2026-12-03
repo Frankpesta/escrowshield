@@ -150,18 +150,6 @@ export const searchHelp = query({
   },
 });
 
-/** Site-wide announcement banner set by admins. */
-export const banner = query({
-  args: {},
-  handler: async (ctx) => {
-    const row = await ctx.db
-      .query("contentItems")
-      .withIndex("by_kind_status", (q) => q.eq("kind", "banner").eq("status", "published"))
-      .first();
-    return row ? { text: row.body, title: row.title } : null;
-  },
-});
-
 /** "Was this helpful?" vote. One vote per browser is enforced client-side; counts are coarse. */
 export const voteHelpful = mutation({
   args: { id: v.id("contentItems"), helpful: v.boolean() },

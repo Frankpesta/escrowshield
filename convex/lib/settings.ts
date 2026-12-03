@@ -19,6 +19,10 @@ export const DEFAULT_SETTINGS = {
   "kill.pauseNewDeals": false,
   "kill.maintenance": false,
   "site.banner": null as null | { text: string; tone: "info" | "warning" },
+  // Admin alerts (§11): empty list = every active admin's email.
+  "alerts.adminEmails": [] as string[],
+  "alerts.instantEmail": true,
+  "alerts.dailyDigest": true,
 } as const;
 
 export type SettingKey = keyof typeof DEFAULT_SETTINGS;

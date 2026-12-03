@@ -198,7 +198,7 @@ http.route({
     }
     let storageId;
     try {
-      storageId = await ctx.runQuery(internal.kyc.fileForAdmin, { id: id as Id<"kycSubmissions">, doc });
+      storageId = await ctx.runMutation(internal.kyc.fileForAdmin, { id: id as Id<"kycSubmissions">, doc });
     } catch {
       return new Response("Not found", { status: 404, headers });
     }

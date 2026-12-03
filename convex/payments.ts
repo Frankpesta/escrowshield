@@ -3,7 +3,7 @@ import { mutation, query } from "./_generated/server";
 import { fail } from "./lib/auth";
 import { applyTransition, logEvent } from "./lib/transitions";
 import { requireParty } from "./lib/txAccess";
-import { notifyUser } from "./lib/notify";
+import { alertAdmins, notifyUser } from "./lib/notify";
 import { buildQuote, isQuoteLive, QuoteError } from "./lib/quote";
 import { formatUnits } from "./lib/money";
 import { isValidTxHash, PLACEHOLDER_ADDRESS } from "./lib/txRules";
@@ -108,6 +108,13 @@ export const submit = mutation({
       type: "payment_submitted",
       title: `Buyer reports payment: ${tx.title}`,
       body: "The buyer says they've paid. Our team is verifying it on the blockchain. Don't deliver until we confirm the payment is secured.",
+      txId,
+    });
+    await alertAdmins(ctx, {
+      kind: "payment_to_confirm",
+      title: `Payment to confirm: ${tx.ref}`,
+      body: `The buyer of "${tx.title}" submitted a payment hash. Check it on the explorer and confirm the amount received.`,
+      link: "/admin/payments",
       txId,
     });
   },

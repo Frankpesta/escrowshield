@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  BarChart3,
   Banknote,
   BadgeCheck,
   Bell,
@@ -48,6 +49,7 @@ export const ADMIN_NAV: { group: string; items: NavItem[] }[] = [
       { href: "/admin/transactions", label: "Transactions", icon: ArrowLeftRight },
       { href: "/admin/settlements", label: "Settlements", icon: Banknote },
       { href: "/admin/holdings", label: "Holdings", icon: Wallet },
+      { href: "/admin/reports", label: "Reports", icon: BarChart3 },
     ],
   },
   {
@@ -55,7 +57,7 @@ export const ADMIN_NAV: { group: string; items: NavItem[] }[] = [
     items: [
       { href: "/admin/users", label: "Users", icon: Users },
       { href: "/admin/risk", label: "Risk & watchlist", icon: ShieldAlert },
-      { href: "/admin/support", label: "Support tickets", icon: LifeBuoy },
+      { href: "/admin/support", label: "Support tickets", icon: LifeBuoy, badgeKey: "support" },
     ],
   },
   {

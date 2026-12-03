@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { useConvexAuth, useQuery } from "convex/react";
-import { ArrowLeftRight, Bell, LayoutDashboard, Menu, OctagonPause, Plus, Search, ShieldCheck, Wrench } from "lucide-react";
+import { ArrowLeftRight, Bell, Info, LayoutDashboard, Menu, OctagonPause, Plus, Search, ShieldCheck, Wrench } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { Logo } from "@/components/brand/logo";
@@ -40,7 +40,7 @@ function TierCard({ me }: { me: Me }) {
   );
 }
 
-function SidebarContents({ me, badge }: { me: Me | null | undefined; badge?: number }) {
+function SidebarContents({ me, badge, unread }: { me: Me | null | undefined; badge?: number; unread?: number }) {
   return (
     <div className="flex h-full flex-col gap-6 p-4">
       <Logo href="/app" className="px-2 pt-1" />
@@ -50,7 +50,7 @@ function SidebarContents({ me, badge }: { me: Me | null | undefined; badge?: num
         </Link>
       </Button>
       <nav aria-label="Dashboard" className="flex-1">
-        <SidebarNav items={APP_NAV} root="/app" badges={{ needsAction: badge }} />
+        <SidebarNav items={APP_NAV} root="/app" badges={{ needsAction: badge, unread }} />
       </nav>
       {me && <TierCard me={me} />}
       <SignOutButton />
@@ -91,7 +91,23 @@ function KycBanner({ me }: { me: Me }) {
 /** Kill switch banner (admin settings). Public query, so it shows before sign-in resolves. */
 function PlatformBanner() {
   const p = useQuery(api.platform.status);
-  if (!p || (!p.maintenance && !p.pauseNewDeals)) return null;
+  if (!p) return null;
+  if (!p.maintenance && !p.pauseNewDeals) {
+    if (!p.banner) return null;
+    const warn = p.banner.tone === "warning";
+    return (
+      <div
+        role="status"
+        className={cn(
+          "flex items-center gap-3 border-b px-4 py-3 text-sm lg:px-8",
+          warn ? "border-amber-200 bg-amber-50 text-amber-900" : "border-sky-200 bg-sky-50 text-sky-900",
+        )}
+      >
+        <Info className="size-4 shrink-0" />
+        <p>{p.banner.text}</p>
+      </div>
+    );
+  }
   const Icon = p.maintenance ? Wrench : OctagonPause;
   return (
     <div role="status" className="flex items-center gap-3 border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 lg:px-8">
@@ -121,11 +137,21 @@ function GatedContent({ me, children }: { me: Me | null | undefined; children: R
   );
 }
 
-function MobileTabsWithPath() {
-  return <MobileTabs pathname={usePathname()} />;
+function MobileTabsWithPath({ unread }: { unread?: number }) {
+  return <MobileTabs pathname={usePathname()} unread={unread} />;
 }
 
-function MobileTabs({ pathname }: { pathname: string }) {
+/** Small count bubble on icons; hidden at zero. */
+function CountDot({ n, className }: { n?: number; className?: string }) {
+  if (!n) return null;
+  return (
+    <span className={cn("absolute -top-1 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] leading-none font-semibold text-white", className)}>
+      {n > 99 ? "99+" : n}
+    </span>
+  );
+}
+
+function MobileTabs({ pathname, unread }: { pathname: string; unread?: number }) {
   return (
     <>
       {MOBILE_TABS.map((t) => {
@@ -141,7 +167,10 @@ function MobileTabs({ pathname }: { pathname: string }) {
                 <t.icon className="size-5" />
               </span>
             ) : (
-              <t.icon className="size-5" />
+              <span className="relative">
+                <t.icon className="size-5" />
+                {t.href === "/app/notifications" && <CountDot n={unread} />}
+              </span>
             )}
             {t.label}
           </Link>
@@ -156,6 +185,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { isLoading, isAuthenticated } = useConvexAuth();
   const me = useAuthedQuery(api.users.me);
   const badge = useAuthedQuery(api.transactions.needsActionCount);
+  const unread = useAuthedQuery(api.notifications.unreadCount);
   const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
@@ -165,12 +195,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 
   return (
-    <div className="min-h-dvh bg-surface lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-dvh bg-sidebar lg:block">
-        <SidebarContents me={me} badge={badge} />
+    <div className="min-h-dvh bg-surface lg:grid lg:grid-cols-[260px_minmax(0,1fr)] print:block print:bg-white">
+      <aside className="sticky top-0 hidden h-dvh bg-sidebar lg:block print:hidden">
+        <SidebarContents me={me} badge={badge} unread={unread} />
       </aside>
-      <div className="flex min-h-dvh min-w-0 flex-col pb-20 lg:pb-0">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-white/90 px-4 backdrop-blur lg:px-8">
+      <div className="flex min-h-dvh min-w-0 flex-col pb-20 lg:pb-0 print:pb-0">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b bg-white/90 px-4 backdrop-blur lg:px-8 print:hidden">
           <div className="lg:hidden">
             <Logo href="/app" tone="dark" className="[&>span]:hidden sm:[&>span]:inline" />
           </div>
@@ -189,9 +219,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             />
           </div>
           <div className="ml-auto flex items-center gap-2">
-            <Button asChild variant="ghost" size="icon" aria-label="Notifications">
-              <Link href="/app/notifications">
+            <Button asChild variant="ghost" size="icon" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}>
+              <Link href="/app/notifications" className="relative">
                 <Bell className="size-5" />
+                <CountDot n={unread} className="top-0.5 right-0.5" />
               </Link>
             </Button>
             {me ? (
@@ -201,9 +232,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
           </div>
         </header>
-        <PlatformBanner />
-        {me && <KycBanner me={me} />}
-        <main className="flex-1 px-4 py-6 lg:px-8 lg:py-8">
+        <div className="print:hidden">
+          <PlatformBanner />
+          {me && <KycBanner me={me} />}
+        </div>
+        <main className="flex-1 px-4 py-6 lg:px-8 lg:py-8 print:p-0">
           <Suspense fallback={null}>
             <GatedContent me={me}>{children}</GatedContent>
           </Suspense>
@@ -213,10 +246,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Mobile bottom tab bar */}
       <nav
         aria-label="Dashboard"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-white pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden"
       >
-        <Suspense fallback={<MobileTabs pathname="" />}>
-          <MobileTabsWithPath />
+        <Suspense fallback={<MobileTabs pathname="" unread={unread} />}>
+          <MobileTabsWithPath unread={unread} />
         </Suspense>
         <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
           <SheetTrigger className="flex flex-col items-center gap-1 py-2 text-[11px] font-medium text-muted-foreground">
@@ -231,7 +264,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             }}
           >
             <SheetTitle className="sr-only">Menu</SheetTitle>
-            <SidebarContents me={me} badge={badge} />
+            <SidebarContents me={me} badge={badge} unread={unread} />
           </SheetContent>
         </Sheet>
       </nav>

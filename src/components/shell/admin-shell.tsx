@@ -11,6 +11,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { ADMIN_NAV } from "./nav-config";
 import { SidebarNav } from "./sidebar-nav";
 import { SignOutButton, UserMenu } from "./user-menu";
+import { AlertsBell } from "@/components/admin/alerts-bell";
 
 function AdminSidebar() {
   const o = useAuthedQuery(api.adminReports.overview);
@@ -68,7 +69,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <p className="truncate text-sm font-semibold text-navy-900">{me ? (me.displayName ?? me.username) : " "}</p>
             <p className="text-xs text-muted-foreground">Super admin</p>
           </div>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <AlertsBell />
             {me ? (
               <UserMenu name={me.displayName ?? me.username} email={me.email} kind="admin" />
             ) : (

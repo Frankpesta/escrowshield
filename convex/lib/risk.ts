@@ -2,6 +2,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { limitsFor } from "./tiers";
 import { applyTransition, canTransition } from "./transitions";
+import { alertAdmins } from "./notify";
 
 /**
  * Risk rules (spec §10, plan M6). Each hit writes one `riskEvents` row (deduplicated
@@ -46,6 +47,16 @@ export async function raiseRisk(
       : [];
   if (existing.some((e) => !e.resolved && e.rule === rule && e.userId === target.userId && e.txId === target.txId)) return false;
   await ctx.db.insert("riskEvents", { ...target, rule, severity, details, resolved: false, at: Date.now() });
+  if (severity === "high") {
+    const tx = target.txId ? await ctx.db.get(target.txId) : null;
+    await alertAdmins(ctx, {
+      kind: "risk_high",
+      title: `High-risk flag${tx ? `: ${tx.ref}` : ""}`,
+      body: `Rule "${RISK_RULES[rule].label}" was triggered${tx ? ` on "${tx.title}"` : ""}. Review it in Risk & watchlist.`,
+      link: "/admin/risk",
+      txId: target.txId,
+    });
+  }
   if (target.txId) {
     const tx = await ctx.db.get(target.txId);
     if (tx && !tx.flags.includes(`risk:${rule}`)) await ctx.db.patch(tx._id, { flags: [...tx.flags, `risk:${rule}`] });

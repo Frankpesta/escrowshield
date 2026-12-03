@@ -1,8 +1,13 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, type MutationCtx } from "./_generated/server";
+import { internal } from "./_generated/api";
+import type { Doc } from "./_generated/dataModel";
 import { fail, requireKyc } from "./lib/auth";
 import { checkWalletAddress } from "./lib/risk";
 import { isValidAddress } from "./lib/txRules";
+import { emails } from "./lib/emailTemplates";
+import { emailAllowed } from "./lib/notificationCatalogue";
+import { appUrl, getPrefs, notifyUser } from "./lib/notify";
 
 /**
  * Saved payout wallets (spec §5.5, plan M6). Usable as soon as they're saved. Deals copy
@@ -11,6 +16,26 @@ import { isValidAddress } from "./lib/txRules";
 
 const MAX_WALLETS = 20;
 const LABEL_MAX = 40;
+
+/** In-app entry plus a security email (§11 #18), which the user can turn off. */
+async function walletNotice(ctx: MutationCtx, user: Doc<"users">, w: { label: string; assetKey: string }, added: boolean) {
+  const asset = await ctx.db
+    .query("assets")
+    .withIndex("by_key", (q) => q.eq("key", w.assetKey))
+    .unique();
+  const assetName = asset ? `${asset.symbol} · ${asset.network}` : w.assetKey;
+  const type = added ? "wallet_added" : "wallet_removed";
+  await notifyUser(ctx, user._id, {
+    type,
+    title: added ? "Payout wallet added" : "Payout wallet removed",
+    body: `${added ? "Added" : "Removed"} "${w.label}" (${assetName}).`,
+    link: "/app/wallets",
+    email: false,
+  });
+  if (!emailAllowed(type, await getPrefs(ctx, user._id))) return;
+  const mail = emails.walletChanged({ added, label: w.label, asset: assetName, url: `${appUrl()}/app/wallets` }, user.antiPhishingCode);
+  await ctx.scheduler.runAfter(0, internal.email.send, { to: user.email, ...mail });
+}
 
 export const list = query({
   args: {},
@@ -66,6 +91,7 @@ export const add = mutation({
     }
     const id = await ctx.db.insert("payoutWallets", { userId: user._id, assetKey: asset.key, address, memo, label, status: "active" });
     await checkWalletAddress(ctx, user._id, address);
+    await walletNotice(ctx, user, { label, assetKey: asset.key }, true);
     return id;
   },
 });
@@ -77,5 +103,6 @@ export const remove = mutation({
     const w = await ctx.db.get(id);
     if (!w || w.userId !== user._id || w.status !== "active") fail("NOT_FOUND", "Wallet not found.");
     await ctx.db.patch(id, { status: "removed" });
+    await walletNotice(ctx, user, w, false);
   },
 });

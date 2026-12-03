@@ -1,7 +1,7 @@
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
 import { applyTransition, logEvent } from "./lib/transitions";
-import { notifyUser } from "./lib/notify";
+import { alertAdmins, notifyUser } from "./lib/notify";
 
 /**
  * Deal timers (plan §2), run by a cron every 5 minutes:
@@ -147,6 +147,13 @@ export const sweep = internalMutation({
           type: "dispute_overdue",
           title: `Response deadline passed: ${tx?.title ?? "your dispute"}`,
           body: "We didn't receive your response in time. Our team may now decide on the evidence submitted so far. You can still add evidence until a decision is made.",
+          txId: d.txId,
+        });
+        await alertAdmins(ctx, {
+          kind: "dispute_overdue",
+          title: `Dispute response overdue: ${tx?.ref ?? "deal"}`,
+          body: `The ${status.replace("awaiting_", "")} didn't respond before the deadline. The dispute can now be decided.`,
+          link: "/admin/disputes",
           txId: d.txId,
         });
         overdue++;

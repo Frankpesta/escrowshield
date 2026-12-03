@@ -14,6 +14,12 @@ import * as adminReports from "../../convex/adminReports";
 import * as adminSettings from "../../convex/adminSettings";
 import * as adminDisputes from "../../convex/adminDisputes";
 import * as adminRisk from "../../convex/adminRisk";
+import * as adminAlerts from "../../convex/adminAlerts";
+import * as adminUsers from "../../convex/adminUsers";
+import * as adminPlatform from "../../convex/adminPlatform";
+import * as adminSupport from "../../convex/adminSupport";
+import * as adminTeam from "../../convex/adminTeam";
+import * as adminContent from "../../convex/adminContent";
 
 /** M5 "done when": release, refund, split, underpay → top-up and overpay all work;
  *  marking paid twice is impossible; the audit log has every action. */
@@ -299,7 +305,7 @@ describe("audit log, notes and kill switch", () => {
     const t = setup();
     const w = await reportedPayment(t);
     await w.admin.client.mutation(api.adminSettings.setKill, { key: "kill.maintenance", value: true, reason: "Wallet migration tonight." });
-    expect(await w.buyer.client.query(api.platform.status, {})).toEqual({ pauseNewDeals: false, maintenance: true });
+    expect(await w.buyer.client.query(api.platform.status, {})).toEqual({ pauseNewDeals: false, maintenance: true, banner: null });
     await w.admin.client.mutation(api.adminPayments.confirm, { txId: w.id, amount: DUE }); // admins keep working
     await expectCode(
       w.seller.client.mutation(api.deliveries.markDelivered, { txId: w.id, method: "other", notes: "Done here.", attachmentIds: [] }),
@@ -341,7 +347,7 @@ describe("overview dashboard", () => {
 });
 
 describe("admin-only access", () => {
-  const MODULES = { adminPayments, adminSettlements, adminTransactions, adminAudit, adminReports, adminSettings, adminDisputes, adminRisk };
+  const MODULES = { adminPayments, adminSettlements, adminTransactions, adminAudit, adminReports, adminSettings, adminDisputes, adminRisk, adminAlerts, adminUsers, adminPlatform, adminSupport, adminTeam, adminContent };
 
   it("rejects ordinary users (even KYC-approved) from every admin function", async () => {
     const t = setup();
@@ -354,6 +360,12 @@ describe("admin-only access", () => {
       disputeId: await ctx.db.insert("disputes", { txId: id, openedBy: buyer.userId, reason: "other", description: "x", status: "open", openedAt: 0 }),
       riskId: await ctx.db.insert("riskEvents", { txId: id, rule: "shared_ip", severity: "high", resolved: false, at: 0 }),
       watchId: await ctx.db.insert("watchlist", { address: "Tx", note: "x", addedBy: seller.userId, at: 0 }),
+    }));
+    const { ticketId, contentId, adminRowId, inviteId } = await t.run(async (ctx) => ({
+      ticketId: await ctx.db.insert("supportTickets", { email: "x@example.com", topic: "Paying", message: "help me please", status: "open", replies: [], createdAt: 0 }),
+      contentId: await ctx.db.insert("contentItems", { kind: "faq", slug: "x", title: "x", body: "x", status: "draft", order: 0, helpfulYes: 0, helpfulNo: 0, updatedAt: 0 }),
+      adminRowId: (await ctx.db.query("admins").first())!._id,
+      inviteId: await ctx.db.insert("authTokens", { purpose: "admin_invite", email: "new@example.com", tokenHash: "h", attempts: 0, expiresAt: Date.now() + 1e6, createdAt: 0 }),
     }));
     const ARGS: Record<string, Record<string, unknown>> = {
       "adminPayments:queue": {},
@@ -376,6 +388,8 @@ describe("admin-only access", () => {
       "adminReports:dashboard": { days: 7, tzOffsetMinutes: 60 },
       "adminSettings:kill": {},
       "adminSettings:setKill": { key: "kill.maintenance", value: true, reason: "reason here" },
+      "adminSettings:all": {},
+      "adminSettings:update": { key: "timers.inviteDays", value: 5, reason: "reason here" },
       "adminDisputes:queue": {},
       "adminDisputes:get": { id: disputeId },
       "adminDisputes:requestInfo": { id: disputeId, from: "buyer", message: "please send more info" },
@@ -387,6 +401,39 @@ describe("admin-only access", () => {
       "adminRisk:addWatch": { address: BUYER_WALLET, note: "note" },
       "adminRisk:removeWatch": { id: watchId, reason: "reason here" },
       "adminRisk:setTier": { userId: buyer.userId, tier: 3, reason: "reason here" },
+      "adminUsers:list": {},
+      "adminUsers:counts": {},
+      "adminUsers:get": { id: buyer.userId },
+      "adminUsers:setStatus": { id: buyer.userId, status: "suspended", reason: "reason here" },
+      "adminUsers:signOutEverywhere": { id: buyer.userId, reason: "reason here" },
+      "adminPlatform:assets": {},
+      "adminPlatform:updateAsset": { key: "USDT_TRON", enabled: false, reason: "reason here" },
+      "adminPlatform:feeSchedules": {},
+      "adminPlatform:publishFees": { bands: [{ fromUsdCents: 0, pctBps: 100, minFeeUsdCents: 0 }], reason: "reason here" },
+      "adminPlatform:cancelScheduledFees": { effectiveFrom: Date.now() + 1e6, reason: "reason here" },
+      "adminSupport:list": {},
+      "adminSupport:counts": {},
+      "adminSupport:get": { id: ticketId },
+      "adminSupport:reply": { id: ticketId, body: "hello", status: "pending" },
+      "adminSupport:setStatus": { id: ticketId, status: "closed" },
+      "adminSupport:assign": { id: ticketId, toMe: true },
+      "adminTeam:list": {},
+      "adminTeam:invite": { email: "new2@example.com", reason: "reason here" },
+      "adminTeam:revokeInvite": { id: inviteId },
+      "adminTeam:setActive": { id: adminRowId, active: false, reason: "reason here" },
+      "adminTeam:setIpAllowlist": { id: adminRowId, ips: [], reason: "reason here" },
+      "adminTeam:linkAccount": { id: adminRowId, account: "bob", reason: "reason here" },
+      "adminTeam:unlinkAccount": { id: adminRowId, userId: buyer.userId, reason: "reason here" },
+      "adminContent:list": { kind: "faq" },
+      "adminContent:get": { id: contentId },
+      "adminContent:save": { kind: "faq", slug: "y", title: "Title", body: "Some body text", order: 0 },
+      "adminContent:setPublished": { id: contentId, published: true },
+      "adminContent:remove": { id: contentId, reason: "reason here" },
+      "adminReports:monthly": { tzOffsetMinutes: 0 },
+      "adminAlerts:feed": {},
+      "adminAlerts:markAllRead": {},
+      "adminAlerts:settings": {},
+      "adminAlerts:setSettings": { adminEmails: [], instantEmail: true, dailyDigest: true },
     };
     const anon = t;
     let checked = 0;

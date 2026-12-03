@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, BadgeCheck, Star } from "lucide-react";
+import { ArrowLeft, BadgeCheck, FileText, Star } from "lucide-react";
 import { api } from "../../../../convex/_generated/api";
 import type { Id } from "../../../../convex/_generated/dataModel";
 import { CATEGORY_LABELS } from "../../../../convex/lib/txRules";
@@ -117,6 +117,11 @@ export function TxDetail() {
           <span>·</span>
           <span>{CATEGORY_LABELS[d.terms.category]}</span>
           <StatusPill status={d.status} className="ml-1" />
+          {(d.status === "completed" || d.status === "refunded") && (
+            <Link href={`/app/transactions/${id}/receipt`} className="ml-auto inline-flex items-center gap-1 font-medium text-emerald-700 hover:underline">
+              <FileText className="size-3.5" /> Receipt
+            </Link>
+          )}
         </div>
         <div className="mt-3 flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
@@ -193,7 +198,7 @@ export function TxDetail() {
                 </Button>
               )}
               <p className="text-xs text-muted-foreground">
-                Questions? <Link href="/contact" className="text-emerald-700 hover:underline">Contact support</Link> with reference {d.ref}.
+                Questions? <Link href={`/app/help?tx=${d.ref}`} className="text-emerald-700 hover:underline">Contact support</Link> with reference {d.ref}.
               </p>
             </section>
           )}

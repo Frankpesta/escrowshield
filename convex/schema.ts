@@ -313,7 +313,9 @@ export default defineSchema({
       v.literal("chat"),
     ),
     at: v.number(),
-  }).index("by_tx_purpose", ["txId", "purpose"]),
+  })
+    .index("by_tx_purpose", ["txId", "purpose"])
+    .index("by_storageId", ["storageId"]),
 
   deliveries: defineTable({
     txId: v.id("transactions"),
@@ -569,12 +571,19 @@ export default defineSchema({
     status: v.union(v.literal("open"), v.literal("pending"), v.literal("closed")),
     assignedTo: v.optional(v.id("users")),
     replies: v.array(
-      v.object({ by: v.union(v.literal("user"), v.literal("admin")), body: v.string(), at: v.number() }),
+      v.object({
+        by: v.union(v.literal("user"), v.literal("admin")),
+        authorId: v.optional(v.id("users")),
+        body: v.string(),
+        at: v.number(),
+      }),
     ),
     createdAt: v.number(),
+    updatedAt: v.optional(v.number()),
   })
     .index("by_status", ["status"])
-    .index("by_user", ["userId"]),
+    .index("by_user", ["userId"])
+    .index("by_email", ["email"]),
 
   auditLog: defineTable({
     actorType,

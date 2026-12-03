@@ -4,7 +4,7 @@ import type { Id } from "./_generated/dataModel";
 import { fail } from "./lib/auth";
 import { applyTransition, logEvent } from "./lib/transitions";
 import { requireParty, type PartyCtx } from "./lib/txAccess";
-import { notifyUser } from "./lib/notify";
+import { alertAdmins, notifyUser } from "./lib/notify";
 import { assertNotMaintenance } from "./lib/settings";
 import { cancelPending, settlementsOf } from "./lib/settlementStore";
 import { checkCancellations } from "./lib/risk";
@@ -79,6 +79,13 @@ export const accept = mutation({
       body: "The buyer accepted your delivery. Our team will review and send your payout to your locked wallet.",
       txId,
     });
+    await alertAdmins(ctx, {
+      kind: "release_queue",
+      title: `Ready to release: ${p.tx.ref}`,
+      body: `The buyer accepted the delivery of "${p.tx.title}". It's waiting in the release queue.`,
+      link: "/admin/queue",
+      txId,
+    });
   },
 });
 
@@ -107,6 +114,13 @@ export const openDispute = mutation({
       type: "dispute_opened",
       title: `Dispute opened: ${p.tx.title}`,
       body: `@${p.user.username} opened a dispute. The funds stay locked while our team reviews both sides.`,
+      txId: p.tx._id,
+    });
+    await alertAdmins(ctx, {
+      kind: "dispute_opened",
+      title: `Dispute opened: ${p.tx.ref}`,
+      body: `@${p.user.username} (${p.role}) opened a dispute on "${p.tx.title}".`,
+      link: "/admin/disputes",
       txId: p.tx._id,
     });
   },

@@ -4,6 +4,7 @@ import { fail } from "./lib/auth";
 import { requireParty } from "./lib/txAccess";
 import { notifyUser } from "./lib/notify";
 import { TX_LIMITS } from "./lib/txRules";
+import { rateLimit } from "./lib/rateLimit";
 
 /** Deal chat between the two parties (admin messages arrive in M6 and render in emerald). */
 export const list = query({
@@ -43,6 +44,7 @@ export const send = mutation({
   handler: async (ctx, a) => {
     const p = await requireParty(ctx, a.txId);
     if (p.tx.status === "draft" || !p.otherId) fail("INVALID_STATE", "Chat opens once the other party joins.");
+    await rateLimit(ctx, "chat", p.user._id);
     const body = a.body.trim();
     if (!body && a.attachmentIds.length === 0) fail("INVALID", "Write a message or attach a file.");
     if (body.length > TX_LIMITS.chat.max) fail("INVALID", "Messages are limited to 4,000 characters.");
@@ -65,7 +67,6 @@ export const send = mutation({
         title: `New message from @${p.user.username}`,
         body: body ? body.slice(0, 140) : "Sent a file.",
         txId: a.txId,
-        email: false,
       });
     }
   },
@@ -81,5 +82,13 @@ export const markRead = mutation({
       .order("desc")
       .take(100);
     for (const m of msgs) if (!m.readBy.includes(p.user._id)) await ctx.db.patch(m._id, { readBy: [...m.readBy, p.user._id] });
+    // Reading the chat also clears its notification, which cancels the batched chat email.
+    const unread = await ctx.db
+      .query("notifications")
+      .withIndex("by_user_read", (q) => q.eq("userId", p.user._id).eq("readAt", undefined))
+      .filter((q) => q.and(q.eq(q.field("txId"), txId), q.eq(q.field("type"), "chat")))
+      .collect();
+    const now = Date.now();
+    for (const n of unread) await ctx.db.patch(n._id, { readAt: now });
   },
 });

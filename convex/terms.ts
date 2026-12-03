@@ -11,6 +11,7 @@ import { addressPatch } from "./transactions";
 import { assertDealWithinLimits, assertWithinPerDeal } from "./lib/tiers";
 import { checksAtLock } from "./lib/risk";
 import type { MutationCtx } from "./_generated/server";
+import { rateLimit } from "./lib/rateLimit";
 
 const addressArgs = {
   myAddress: v.optional(v.string()),
@@ -45,6 +46,7 @@ export const counter = mutation({
   args: { txId: v.id("transactions"), terms: termsV, message: v.optional(v.string()), ...addressArgs },
   handler: async (ctx, a) => {
     const p = await requireParty(ctx, a.txId);
+    await rateLimit(ctx, "terms", p.user._id);
     const latest = await latestVersion(ctx, p);
     assertMyTurn(p, latest.proposedBy);
     const terms = normalizeTerms(a.terms);

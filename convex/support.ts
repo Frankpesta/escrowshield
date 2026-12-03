@@ -1,9 +1,11 @@
 import { v } from "convex/values";
-import { mutation } from "./_generated/server";
+import { mutation, query, type QueryCtx } from "./_generated/server";
+import type { Doc } from "./_generated/dataModel";
 import { internal } from "./_generated/api";
-import { getAuth } from "./lib/auth";
+import { fail, getAuth, requireUser } from "./lib/auth";
 import * as throttle from "./lib/throttle";
 import { EMAIL_RE, TIME } from "./lib/constants";
+import { alertAdmins } from "./lib/notify";
 
 export const TOPICS = [
   "A transaction",
@@ -41,6 +43,10 @@ export const createTicket = mutation({
       return { ok: false as const, error: "You've sent several messages recently. Please wait a little before sending another." };
     }
     const auth = await getAuth(ctx);
+    // Signed-out requests can use any email address, so they also share a global cap.
+    if (!auth && !(await throttle.consume(ctx, "support:anon", 100, TIME.HOUR))) {
+      return { ok: false as const, error: "We're receiving a lot of messages right now. Please try again in a little while, or sign in to contact us." };
+    }
     const now = Date.now();
     const id = await ctx.db.insert("supportTickets", {
       userId: auth?.user._id,
@@ -53,6 +59,12 @@ export const createTicket = mutation({
       replies: [],
       createdAt: now,
     });
+    await alertAdmins(ctx, {
+      kind: "support_ticket",
+      title: `Support request: ${args.topic}`,
+      body: `${name || email}${txRef ? ` about ${txRef}` : ""}: ${message.slice(0, 160)}`,
+      link: `/admin/support?id=${id}`,
+    });
     const to = process.env.SUPPORT_EMAIL;
     if (to) {
       await ctx.scheduler.runAfter(0, internal.email.send, {
@@ -62,5 +74,53 @@ export const createTicket = mutation({
       });
     }
     return { ok: true as const };
+  },
+});
+
+// ───────────────────────── Signed-in users: their own tickets ─────────────────────────
+
+/** Tickets sent while signed in, or from the account's email address. */
+async function ticketsOf(ctx: QueryCtx, user: Doc<"users">) {
+  const byUser = await ctx.db.query("supportTickets").withIndex("by_user", (q) => q.eq("userId", user._id)).collect();
+  const byEmail = await ctx.db.query("supportTickets").withIndex("by_email", (q) => q.eq("email", user.email)).collect();
+  const seen = new Set<string>();
+  return [...byUser, ...byEmail].filter((t) => (seen.has(t._id) ? false : (seen.add(t._id), true))).sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export const mine = query({
+  args: {},
+  handler: async (ctx) => {
+    const { user } = await requireUser(ctx);
+    return (await ticketsOf(ctx, user)).slice(0, 50).map((t) => ({
+      id: t._id,
+      topic: t.topic,
+      txRef: t.txRef ?? null,
+      status: t.status,
+      message: t.message,
+      replies: t.replies.map((r) => ({ by: r.by, body: r.body, at: r.at })),
+      createdAt: t.createdAt,
+      updatedAt: t.updatedAt ?? t.createdAt,
+    }));
+  },
+});
+
+export const reply = mutation({
+  args: { id: v.id("supportTickets"), body: v.string() },
+  handler: async (ctx, a) => {
+    const { user } = await requireUser(ctx);
+    const t = await ctx.db.get(a.id);
+    if (!t || (t.userId !== user._id && t.email !== user.email)) fail("NOT_FOUND", "Ticket not found.");
+    const body = a.body.trim();
+    if (body.length < 2 || body.length > 5000) fail("INVALID", "Write a reply of up to 5,000 characters.");
+    if (t.replies.length >= 100) fail("LIMIT", "This ticket is very long. Please open a new request.");
+    if (!(await throttle.consume(ctx, `support:reply:${user._id}`, 20, TIME.HOUR))) fail("RATE_LIMITED", "You've sent several replies recently. Please wait a little.");
+    const now = Date.now();
+    await ctx.db.patch(t._id, { replies: [...t.replies, { by: "user", authorId: user._id, body, at: now }], status: "open", updatedAt: now });
+    await alertAdmins(ctx, {
+      kind: "support_ticket",
+      title: `Reply on support request: ${t.topic}`,
+      body: `@${user.username}: ${body.slice(0, 160)}`,
+      link: `/admin/support?id=${t._id}`,
+    });
   },
 });

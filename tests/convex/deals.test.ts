@@ -14,6 +14,7 @@ import * as messagesMod from "../../convex/messages";
 import * as attachmentsMod from "../../convex/attachments";
 import * as walletsMod from "../../convex/wallets";
 import * as disputesMod from "../../convex/disputes";
+import * as receiptsMod from "../../convex/receipts";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -352,6 +353,7 @@ describe("KYC gate on every deal function", () => {
     attachments: attachmentsMod,
     wallets: walletsMod,
     disputes: disputesMod,
+    receipts: receiptsMod,
   };
   /** Deliberately open to signed-in users without KYC. */
   const EXEMPT = new Set(["invites:preview", "transactions:needsActionCount"]);
@@ -398,6 +400,7 @@ describe("KYC gate on every deal function", () => {
       "disputes:forTx": { txId: id },
       "disputes:addEvidence": { txId: id, text: "evidence", attachmentIds: [] },
       "disputes:mine": {},
+      "receipts:forTx": { txId: id },
     };
     void fakeAtt;
 

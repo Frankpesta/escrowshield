@@ -6,6 +6,7 @@ import { notifyUser } from "./lib/notify";
 import { logEvent } from "./lib/transitions";
 import { requireParty, roleOf, type Role } from "./lib/txAccess";
 import { TX_LIMITS } from "./lib/txRules";
+import { rateLimit } from "./lib/rateLimit";
 
 /**
  * Disputes, the parties' side (plan M6): the dispute thread on a deal, adding evidence or
@@ -75,6 +76,7 @@ export const addEvidence = mutation({
   args: { txId: v.id("transactions"), text: v.string(), attachmentIds: v.array(v.id("attachments")) },
   handler: async (ctx, a) => {
     const p = await requireParty(ctx, a.txId);
+    await rateLimit(ctx, "evidence", p.user._id);
     const d = await latestDispute(ctx, a.txId);
     if (!d) fail("NOT_FOUND", "There's no dispute on this deal.");
     if (d.status === "resolved" || d.status === "deciding") fail("INVALID_STATE", "This dispute has been decided, so it no longer takes evidence.");

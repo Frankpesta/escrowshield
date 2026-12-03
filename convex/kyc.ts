@@ -1,10 +1,13 @@
 import { v } from "convex/values";
-import { internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
+import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { fail, getAuth, requireAdmin, requireUser, requireVerifiedEmail } from "./lib/auth";
 import { emails } from "./lib/emailTemplates";
+import { claimUpload } from "./lib/files";
+import { alertAdmins } from "./lib/notify";
 import { needsIdBack, REJECTION_REASON, validateKycDetails, validateKycFile } from "./lib/kycValidation";
+import { rateLimit } from "./lib/rateLimit";
 
 /**
  * Manual KYC (plan §1): the user submits personal details, ID front/back and a proof of
@@ -38,6 +41,7 @@ export const generateUploadUrl = mutation({
   handler: async (ctx) => {
     const { user } = await requireVerifiedEmail(ctx);
     assertCanSubmit(user);
+    await rateLimit(ctx, "kycUpload", user._id);
     return await ctx.storage.generateUploadUrl();
   },
 });
@@ -69,8 +73,8 @@ export const submit = mutation({
     const files = [args.idFrontId, idBackId, args.proofOfAddressId].filter((x): x is Id<"_storage"> => !!x);
     if (new Set(files).size !== files.length) fail("INVALID", "Each document must be a different file.");
     for (const id of files) {
-      const meta = await ctx.db.system.get(id);
-      const err = validateKycFile(meta ? { contentType: meta.contentType, size: meta.size } : null);
+      const meta = await claimUpload(ctx, user, id);
+      const err = validateKycFile({ contentType: meta.contentType, size: meta.size });
       if (err) fail("INVALID_FILE", err);
     }
     // A passport-only resubmission may have uploaded a back image anyway; don't keep it.
@@ -104,6 +108,12 @@ export const submit = mutation({
       at: now,
     });
     await sendEmail(ctx, user, emails.kycReceived(user.antiPhishingCode));
+    await alertAdmins(ctx, {
+      kind: "kyc_submitted",
+      title: "New KYC submission",
+      body: `@${user.username} submitted identity documents for review.`,
+      link: `/admin/kyc/review?id=${submissionId}`,
+    });
     return { submissionId };
   },
 });
@@ -240,7 +250,11 @@ export const adminGet = query({
 });
 
 /** Used by the /kyc/file HTTP route: admin check + the storage id of one document. */
-export const fileForAdmin = internalQuery({
+/**
+ * Admin access to one KYC document (served by the /kyc/file HTTP route). Every view is written
+ * to the audit log (plan risk #3: access logging), at most once per admin and document per 10 minutes.
+ */
+export const fileForAdmin = internalMutation({
   args: { id: v.id("kycSubmissions"), doc: docV },
   handler: async (ctx, { id, doc }) => {
     const auth = await getAuth(ctx);
@@ -253,7 +267,25 @@ export const fileForAdmin = internalQuery({
     const s = await ctx.db.get(id);
     if (!s) return null;
     const storageId = doc === "idFront" ? s.idFrontId : doc === "idBack" ? s.idBackId : s.proofOfAddressId;
-    return storageId ?? null;
+    if (!storageId) return null;
+    const now = Date.now();
+    const recent = await ctx.db
+      .query("auditLog")
+      .withIndex("by_actor_at", (q) => q.eq("actorId", auth.user._id).gte("at", now - 10 * 60_000))
+      .filter((q) => q.and(q.eq(q.field("action"), "kyc.view_document"), q.eq(q.field("entityId"), `${id}:${doc}`)))
+      .first();
+    if (!recent) {
+      await ctx.db.insert("auditLog", {
+        actorType: "admin",
+        actorId: auth.user._id,
+        action: "kyc.view_document",
+        entityType: "kycSubmission",
+        entityId: `${id}:${doc}`,
+        after: { userId: s.userId, doc },
+        at: now,
+      });
+    }
+    return storageId;
   },
 });
 
