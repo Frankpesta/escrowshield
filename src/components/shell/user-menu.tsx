@@ -14,12 +14,17 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { postAuth } from "@/lib/auth/client";
+import { beginSignOut } from "@/components/providers/convex-auth-provider";
 import { cn } from "@/lib/utils";
 
-/** Ends the session (server clears the cookie) and returns to the right login page. */
+/**
+ * Ends the session and returns to the right login page. The tab is marked signed out first, so
+ * live queries stop before the server revokes the session (otherwise they error on the way out).
+ */
 function useSignOut(kind: "user" | "admin") {
   const router = useRouter();
   return async function signOut() {
+    beginSignOut(kind);
     await postAuth(kind === "admin" ? "admin-logout" : "logout", {});
     router.replace(kind === "admin" ? "/admin/login" : "/login");
     router.refresh();

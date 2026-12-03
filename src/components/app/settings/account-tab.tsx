@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FormError } from "@/components/auth/form-bits";
 import { errorMessage } from "@/lib/convex-error";
+import { beginSignOut } from "@/components/providers/convex-auth-provider";
 import { Section } from "./section";
 
 function CloseAccount({ username }: { username: string }) {
@@ -29,7 +30,8 @@ function CloseAccount({ username }: { username: string }) {
     setError(null);
     try {
       await close({ confirm });
-      // The session is gone; clear the cookie and leave.
+      // The session is gone: stop live queries, clear the cookie and leave.
+      beginSignOut("user");
       await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full reload drops the closed session
       window.location.assign("/?closed=1");

@@ -38,15 +38,41 @@ async function requestToken(kind: SessionKind): Promise<Cached> {
  * Bridges the httpOnly session cookie to Convex: fetches a 5-minute JWT from
  * /api/auth/token and refreshes it before expiry (Convex calls fetchAccessToken).
  */
+/** Listeners per session kind, so sign-out can drop auth before the server revokes the session. */
+const signOutListeners: Record<SessionKind, Set<() => void>> = { user: new Set(), admin: new Set() };
+
+/**
+ * Marks this tab signed out *before* the logout request. Every authenticated query unsubscribes
+ * first (useAuthedQuery skips when signed out), so none re-runs against the revoked session and
+ * throws "sign-in required" on the way out.
+ */
+export function beginSignOut(kind: SessionKind) {
+  for (const fn of signOutListeners[kind]) fn();
+}
+
 function useSessionAuth(kind: SessionKind) {
   const [state, setState] = useState<{ isLoading: boolean; isAuthenticated: boolean }>({
     isLoading: true,
     isAuthenticated: false,
   });
   const cache = useRef<Cached>(null);
+  const signedOut = useRef(false);
+
+  useEffect(() => {
+    const onSignOut = () => {
+      signedOut.current = true;
+      cache.current = null;
+      setState({ isLoading: false, isAuthenticated: false });
+    };
+    signOutListeners[kind].add(onSignOut);
+    return () => {
+      signOutListeners[kind].delete(onSignOut);
+    };
+  }, [kind]);
 
   const fetchAccessToken = useCallback(
     async ({ forceRefreshToken }: { forceRefreshToken: boolean }) => {
+      if (signedOut.current) return null;
       const c = cache.current;
       if (!forceRefreshToken && c && c.expiresAt - Date.now() > 30_000) return c.jwt;
       const fresh = await requestToken(kind);
