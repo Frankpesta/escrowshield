@@ -86,7 +86,8 @@ export type AdminAlertKind =
   | "dispute_overdue"
   | "risk_high"
   | "support_ticket"
-  | "admin_new_ip";
+  | "admin_new_ip"
+  | "withdrawal_requested";
 
 /** Who receives admin alert emails: the configured list, or every active admin. */
 export async function adminRecipients(ctx: QueryCtx): Promise<{ userIds: Id<"users">[]; emails: string[] }> {

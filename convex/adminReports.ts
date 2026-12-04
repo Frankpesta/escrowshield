@@ -4,6 +4,7 @@ import type { Doc } from "./_generated/dataModel";
 import { requireAdmin } from "./lib/auth";
 import { formatUnits } from "./lib/money";
 import { MONEY_STATUSES } from "./lib/transitions";
+import { totalBalances } from "./lib/balances";
 
 /**
  * Holdings report (plan M5). Two independent views of what the company wallets should hold
@@ -52,9 +53,11 @@ export const holdings = query({
           deals++;
         }
       }
-      // Fees earned on settled deals stay in the wallet too: received − paid out on closed deals.
+      // Money in users' balances is owed to them until they withdraw (money model v3).
+      const inBalances = await totalBalances(ctx, asset.key);
+      // Fees earned on settled deals stay in the wallet too: received − withdrawn, minus what's owed.
       const ledgerBalance = inSum - outSum;
-      if (entries === 0 && deals === 0) continue;
+      if (entries === 0 && deals === 0 && inBalances === 0n) continue;
       report.push({
         assetKey: asset.key,
         symbol: asset.symbol,
@@ -65,11 +68,12 @@ export const holdings = query({
         totalOut: formatUnits(outSum, asset.decimals),
         ledgerBalance: formatUnits(ledgerBalance, asset.decimals),
         heldForDeals: formatUnits(heldInDeals, asset.decimals),
-        retained: formatUnits(ledgerBalance - heldInDeals, asset.decimals),
+        heldInBalances: formatUnits(inBalances, asset.decimals),
+        retained: formatUnits(ledgerBalance - heldInDeals - inBalances, asset.decimals),
         openDeals: deals,
         pendingPayouts: { count: pendingOut.count, amount: formatUnits(pendingOut.amount, asset.decimals) },
         // Negative "retained" means more has been paid out than collected: investigate.
-        mismatch: ledgerBalance < heldInDeals,
+        mismatch: ledgerBalance < heldInDeals + inBalances,
       });
     }
     return report;
@@ -110,6 +114,12 @@ export const overview = query({
         .withIndex("by_status", (q) => q.eq("status", "pending"))
         .take(1000)
     ).length;
+    const withdrawalsWaiting = (
+      await ctx.db
+        .query("withdrawals")
+        .withIndex("by_status", (q) => q.eq("status", "requested"))
+        .take(1000)
+    ).length;
     const supportOpen = (
       await ctx.db
         .query("supportTickets")
@@ -124,7 +134,7 @@ export const overview = query({
       kycPending,
       activeDeals: funded.n + delivered.n,
       kill: { pauseNewDeals: !!kill?.value, maintenance: !!maint?.value },
-      badges: { payments: submitted.n, queue: accepted.n + refundsDue + pendingSettlements, kyc: kycPending, disputes: disputesWaiting, support: supportOpen },
+      badges: { payments: submitted.n, queue: accepted.n + refundsDue + pendingSettlements, kyc: kycPending, disputes: disputesWaiting, support: supportOpen, withdrawals: withdrawalsWaiting },
     };
   },
 });

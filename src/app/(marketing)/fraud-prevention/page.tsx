@@ -34,7 +34,7 @@ const SCAMS = [
     icon: Network,
     title: "Wrong-network tricks",
     body: "Someone insists you send on a different network 'because it's cheaper'. Coins on the wrong network may never arrive.",
-    tips: ["Send only the coin and network shown on the payment page.", "Payout and refund addresses must match the deal's network."],
+    tips: ["Send only the coin and network shown on the payment page.", "Withdraw only to a wallet on the same network as your balance."],
   },
 ];
 

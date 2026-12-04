@@ -31,7 +31,6 @@ export function isComparableIp(ip: string | undefined): ip is string {
   if (!ip) return false;
   return !/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|fc|fd|fe80:)/i.test(ip);
 }
-const sameAddress = (a: string | undefined, b: string | undefined) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export async function raiseRisk(
   ctx: MutationCtx,
@@ -87,10 +86,14 @@ async function recentSessions(ctx: QueryCtx, userId: Id<"users">, since: number)
     .take(500);
 }
 
-async function onWatchlist(ctx: QueryCtx, address: string | undefined) {
+export async function onWatchlist(ctx: QueryCtx, address: string | undefined) {
   if (!address) return false;
   const hit = await ctx.db.query("watchlist").withIndex("by_address", (q) => q.eq("address", address.trim())).first();
   return !!hit;
+}
+
+async function activeWallets(ctx: QueryCtx, userId: Id<"users">) {
+  return (await ctx.db.query("payoutWallets").withIndex("by_user", (q) => q.eq("userId", userId)).collect()).filter((w) => w.status === "active");
 }
 
 /** Self-dealing, watchlist and new-account checks, run when the terms lock. */
@@ -99,17 +102,11 @@ export async function checksAtLock(ctx: MutationCtx, tx: Doc<"transactions">) {
   if (!buyerId || !sellerId) return;
   const now = Date.now();
 
-  // Shared wallet: the same address on both sides, or one side's address saved by the other.
-  let shared = sameAddress(tx.sellerPayoutAddress, tx.buyerRefundAddress);
-  for (const [addr, otherId] of [
-    [tx.sellerPayoutAddress, buyerId],
-    [tx.buyerRefundAddress, sellerId],
-  ] as const) {
-    if (shared || !addr) continue;
-    const saved = await ctx.db.query("payoutWallets").withIndex("by_address", (q) => q.eq("address", addr.trim())).collect();
-    shared = saved.some((w) => w.userId === otherId && w.status === "active");
-  }
-  if (shared) await raiseRisk(ctx, "shared_address", { txId: tx._id }, { sellerPayout: tx.sellerPayoutAddress, buyerRefund: tx.buyerRefundAddress });
+  // Shared wallet: either side has saved a payout wallet the other side also uses.
+  const [bw, sw] = await Promise.all([activeWallets(ctx, buyerId), activeWallets(ctx, sellerId)]);
+  const sellerAddrs = new Set(sw.map((w) => w.address.trim().toLowerCase()));
+  const sharedAddr = bw.find((w) => sellerAddrs.has(w.address.trim().toLowerCase()))?.address;
+  if (sharedAddr) await raiseRisk(ctx, "shared_address", { txId: tx._id }, { address: sharedAddr });
 
   // Shared sign-in IP or device in the last 30 days.
   const [bs, ss] = await Promise.all([recentSessions(ctx, buyerId, now - 30 * DAY), recentSessions(ctx, sellerId, now - 30 * DAY)]);
@@ -119,7 +116,7 @@ export async function checksAtLock(ctx: MutationCtx, tx: Doc<"transactions">) {
   const devices = new Set(bs.map((s) => s.deviceId).filter(Boolean));
   if (ss.some((s) => s.deviceId && devices.has(s.deviceId))) await raiseRisk(ctx, "shared_device", { txId: tx._id });
 
-  for (const addr of [tx.sellerPayoutAddress, tx.buyerRefundAddress, tx.swapDetails?.buyerReceivingAddress]) {
+  for (const addr of [tx.swapDetails?.buyerReceivingAddress]) {
     if (await onWatchlist(ctx, addr)) await raiseRisk(ctx, "watchlist_address", { txId: tx._id }, { address: addr });
   }
 

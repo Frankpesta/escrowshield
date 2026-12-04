@@ -15,6 +15,7 @@ import * as attachmentsMod from "../../convex/attachments";
 import * as walletsMod from "../../convex/wallets";
 import * as disputesMod from "../../convex/disputes";
 import * as receiptsMod from "../../convex/receipts";
+import * as withdrawalsMod from "../../convex/withdrawals";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -52,7 +53,7 @@ async function world(t: T, opts: { receivingAddress?: string } = {}) {
       sortOrder: 0,
       updatedAt: now,
     });
-    await ctx.db.insert("feeTiers", { fromUsdCents: 0, pctBps: 325, minFeeUsdCents: 1_000, effectiveFrom: 0 });
+    await ctx.db.insert("feeTiers", { fromUsdCents: 0, pctBps: 500, minFeeUsdCents: 0, effectiveFrom: 0 });
     await ctx.db.insert("prices", { coingeckoId: "tether", usd: "1", updatedAt: now });
   });
   const seller = await makeUser(t, { username: "alice", kycStatus: "approved" });
@@ -126,15 +127,16 @@ describe("deal lifecycle", () => {
     let tx = (await getTx(t, id))!;
     expect(tx.status).toBe("awaiting_payment");
     expect(tx.receivingAddress).toBe(COMPANY);
-    expect(tx.sellerPayoutAddress).toBe(SELLER_WALLET);
-    expect(tx.buyerRefundAddress).toBe(BUYER_WALLET);
+    // Money model v3: no payout/refund address is locked; settlements credit in-app balances.
+    expect(tx.sellerPayoutAddress).toBeUndefined();
+    expect(tx.buyerRefundAddress).toBeUndefined();
     expect(Math.abs(tx.paymentDeadline! - (Date.now() + 72 * HOUR))).toBeLessThan(1000);
-    expect(tx.buyerFeeUsdCents).toBe(4_550); // 3.25% of $1,400
+    expect(tx.buyerFeeUsdCents).toBe(3_500); // 2.5% of $1,400 (half the 5% fee)
 
     await expectCode(seller.client.mutation(api.payments.refreshQuote, { txId: id }), "FORBIDDEN");
     await buyer.client.mutation(api.payments.refreshQuote, { txId: id });
     tx = (await getTx(t, id))!;
-    expect(tx.quote!.amountDue).toBe("1445500000"); // $1,445.50 at $1 / USDT, 6 decimals
+    expect(tx.quote!.amountDue).toBe("1435000000"); // $1,400 + 2.5% = $1,435 at $1 / USDT, 6 decimals
 
     await expectCode(buyer.client.mutation(api.payments.submit, { txId: id, txHash: "nope" }), "INVALID_HASH");
     await buyer.client.mutation(api.payments.submit, { txId: id, txHash: hash("a") });
@@ -200,13 +202,13 @@ describe("deal lifecycle", () => {
     await expectCode(carol.client.mutation(api.invites.claim, { token }), "INVALID_INVITE");
   });
 
-  it("validates addresses, price limits and unusable assets", async () => {
+  it("validates price limits and unusable assets; no payout address is needed any more", async () => {
     const t = setup();
     const { seller } = await world(t);
-    const bad = await seller.client.mutation(api.transactions.saveDraft, { ...baseDraft, myAddress: "0xabc" });
-    await expectCode(seller.client.mutation(api.transactions.send, { id: bad }), "INVALID_ADDRESS");
-    const own = await seller.client.mutation(api.transactions.saveDraft, { ...baseDraft, myAddress: COMPANY });
-    await expectCode(seller.client.mutation(api.transactions.send, { id: own }), "INVALID_ADDRESS");
+    // Money model v3: payouts go to in-app balances, so a deal locks no payout/refund address.
+    const noAddress = await seller.client.mutation(api.transactions.saveDraft, { ...baseDraft, myAddress: undefined });
+    await seller.client.mutation(api.transactions.send, { id: noAddress });
+    expect((await getTx(t, noAddress))!.sellerPayoutAddress).toBeUndefined();
     const cheap = await seller.client.mutation(api.transactions.saveDraft, { ...baseDraft, priceUsdCents: 500 });
     await expectCode(seller.client.mutation(api.transactions.send, { id: cheap }), "INVALID");
 
@@ -354,6 +356,7 @@ describe("KYC gate on every deal function", () => {
     wallets: walletsMod,
     disputes: disputesMod,
     receipts: receiptsMod,
+    withdrawals: withdrawalsMod,
   };
   /** Deliberately open to signed-in users without KYC. */
   const EXEMPT = new Set(["invites:preview", "transactions:needsActionCount"]);
@@ -367,6 +370,9 @@ describe("KYC gate on every deal function", () => {
       ctx.db.insert("attachments", { txId: id, uploaderId: seller.userId, storageId: sid, fileName: "x", mime: "text/plain", size: 1, purpose: "chat", at: 0 }),
     );
     const walletId = await t.run((ctx) => ctx.db.insert("payoutWallets", { userId: seller.userId, assetKey: "USDT_TRON", address: SELLER_WALLET, label: "x", status: "active" }));
+    const withdrawalId = await t.run((ctx) =>
+      ctx.db.insert("withdrawals", { userId: seller.userId, assetKey: "USDT_TRON", amount: "1", walletId, destination: SELLER_WALLET, status: "requested", flags: [], requestedAt: 0 }),
+    );
     const terms = termsOf(baseDraft);
     const ARGS: Record<string, Record<string, unknown>> = {
       "transactions:saveDraft": { role: "buyer" },
@@ -401,6 +407,10 @@ describe("KYC gate on every deal function", () => {
       "disputes:addEvidence": { txId: id, text: "evidence", attachmentIds: [] },
       "disputes:mine": {},
       "receipts:forTx": { txId: id },
+      "withdrawals:balances": {},
+      "withdrawals:history": {},
+      "withdrawals:request": { assetKey: "USDT_TRON", amount: "1", walletId },
+      "withdrawals:cancel": { id: withdrawalId },
     };
     void fakeAtt;
 

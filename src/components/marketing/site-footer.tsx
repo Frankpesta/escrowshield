@@ -19,7 +19,6 @@ const COLUMNS = [
     links: [
       { href: "/about", label: "About" },
       { href: "/how-it-works", label: "How it works" },
-      { href: "/fees", label: "Fees" },
       { href: "/security", label: "Security" },
       { href: "/supported-crypto", label: "Supported crypto" },
     ],

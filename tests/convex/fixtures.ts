@@ -36,7 +36,7 @@ export async function world(t: T) {
       sortOrder: 0,
       updatedAt: now,
     });
-    await ctx.db.insert("feeTiers", { fromUsdCents: 0, pctBps: 325, minFeeUsdCents: 1_000, effectiveFrom: 0 });
+    await ctx.db.insert("feeTiers", { fromUsdCents: 0, pctBps: 500, minFeeUsdCents: 0, effectiveFrom: 0 });
     await ctx.db.insert("prices", { coingeckoId: "tether", usd: "1", updatedAt: now });
   });
   const seller = await makeUser(t, { username: "alice", kycStatus: "approved" });
@@ -60,7 +60,7 @@ export const baseDraft = {
 
 /**
  * Seller invites bob by username, bob accepts with his refund wallet, gets a quote and
- * reports payment with hash "a…a". At $1/USDT the buyer owes $1,500 + 3.25% = 1548.75 USDT.
+ * reports payment with hash "a…a". At $1/USDT the buyer owes $1,500 + 2.5% (half the 5% fee) = 1537.5 USDT.
  */
 export async function reportedPayment(t: T, draft: Partial<typeof baseDraft> = {}) {
   const w = await world(t);

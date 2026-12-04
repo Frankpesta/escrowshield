@@ -5,7 +5,7 @@ import { useState } from "react";
 import { api } from "../../../../convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import { useAuthedQuery } from "@/hooks/use-authed-query";
-import { StatusPill, MonoValue } from "@/components/app/tx/bits";
+import { StatusPill } from "@/components/app/tx/bits";
 import { timeAgo } from "@/components/admin/kyc/kyc-shared";
 import { cn } from "@/lib/utils";
 import { Amount, Card, Empty, Facts, Loading, PageHeader, Tag, usd } from "./shared";
@@ -31,7 +31,7 @@ export function SettleQueue() {
     <div className="space-y-6">
       <PageHeader
         title="Release & refunds"
-        description="Decide each settlement, send it from the company wallet, then record the transaction hash. Oldest first."
+        description="Decide each settlement, then credit it to the parties' EscrowShield balances. Users withdraw separately (see Withdrawals). Oldest first."
       />
       <div role="tablist" aria-label="Queue" className="flex flex-wrap gap-1 rounded-lg border bg-white p-1">
         {TABS.map((t) => {
@@ -114,9 +114,7 @@ function DealCard({ r }: { r: Row }) {
             ["Received", <Amount key="r" value={r.received} symbol={sym} />],
             ["Due at quote", <Amount key="d" value={r.due} symbol={sym} />],
             ["Seller", `@${r.seller?.username ?? "?"}`],
-            ["Seller wallet", r.sellerPayoutAddress ? <MonoValue value={r.sellerPayoutAddress} /> : <Tag tone="danger">Missing</Tag>],
             ["Buyer", `@${r.buyer?.username ?? "?"}`],
-            ["Buyer refund wallet", r.buyerRefundAddress ? <MonoValue value={r.buyerRefundAddress} /> : <Tag tone="danger">Missing</Tag>],
             ...(r.cancelRequest ? ([["Cancel reason", r.cancelRequest.reason]] as [string, React.ReactNode][]) : []),
           ]}
         />

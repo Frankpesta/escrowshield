@@ -12,7 +12,6 @@ import { USE_CASES } from "./use-cases";
 
 const LINKS = [
   { href: "/how-it-works", label: "How it works" },
-  { href: "/fees", label: "Fees" },
   { href: "/security", label: "Security" },
   { href: "/help", label: "Help" },
 ];

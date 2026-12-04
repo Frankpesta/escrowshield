@@ -6,6 +6,7 @@ import { fail, requireAdmin } from "./lib/auth";
 import { audit, requireReason } from "./lib/audit";
 import { activeTiers, scheduleProblem } from "./lib/fees";
 import { fetchUsdPrice } from "./lib/priceSources";
+import { formatUnits } from "./lib/money";
 import { QUOTE } from "./lib/quote";
 import { TERMINAL } from "./lib/transitions";
 import { PLACEHOLDER_ADDRESS } from "./lib/txRules";
@@ -32,6 +33,8 @@ export const assets = query({
           key: a.key,
           archived: !!a.archivedAt,
           decimals: a.decimals,
+          withdrawMin: a.withdrawMinUnits ? formatUnits(a.withdrawMinUnits, a.decimals) : null,
+          withdrawMax: a.withdrawMaxUnits ? formatUnits(a.withdrawMaxUnits, a.decimals) : null,
           priceTickers: a.priceTickers ?? null,
           symbol: a.symbol,
           name: a.name,

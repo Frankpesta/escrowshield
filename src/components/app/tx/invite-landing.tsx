@@ -13,7 +13,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FormError } from "@/components/auth/form-bits";
 import { errorMessage } from "@/lib/convex-error";
 import { formatUsdCents } from "@/lib/format";
-import { fmtDate, FEE_PAYER_LABEL } from "@/lib/tx-format";
+import { fmtDate } from "@/lib/tx-format";
 import { Countdown } from "./bits";
 
 export function InviteLanding() {
@@ -65,7 +65,6 @@ export function InviteLanding() {
         <Item k="Price" v={formatUsdCents(deal.priceUsdCents)} />
         <Item k="Paid in" v={deal.asset} />
         <Item k="Category" v={CATEGORY_LABELS[deal.category]} />
-        <Item k="Escrow fee" v={FEE_PAYER_LABEL[deal.feePayer]} />
         <Item k="Delivery" v={`${deal.deliveryWindowDays} days after payment`} />
         {deal.expiresAt && <Item k="Invite expires in" v={<Countdown to={deal.expiresAt} />} />}
       </dl>

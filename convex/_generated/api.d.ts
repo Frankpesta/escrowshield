@@ -23,6 +23,7 @@ import type * as adminSupport from "../adminSupport.js";
 import type * as adminTeam from "../adminTeam.js";
 import type * as adminTransactions from "../adminTransactions.js";
 import type * as adminUsers from "../adminUsers.js";
+import type * as adminWithdrawals from "../adminWithdrawals.js";
 import type * as assets from "../assets.js";
 import type * as attachments from "../attachments.js";
 import type * as authCore from "../authCore.js";
@@ -33,13 +34,13 @@ import type * as deliveries from "../deliveries.js";
 import type * as devTools from "../devTools.js";
 import type * as disputes from "../disputes.js";
 import type * as email from "../email.js";
-import type * as fees from "../fees.js";
 import type * as http from "../http.js";
 import type * as invites from "../invites.js";
 import type * as kyc from "../kyc.js";
 import type * as lib_adminView from "../lib/adminView.js";
 import type * as lib_audit from "../lib/audit.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as lib_balances from "../lib/balances.js";
 import type * as lib_constants from "../lib/constants.js";
 import type * as lib_countries from "../lib/countries.js";
 import type * as lib_crypto from "../lib/crypto.js";
@@ -81,6 +82,7 @@ import type * as timers from "../timers.js";
 import type * as transactions from "../transactions.js";
 import type * as users from "../users.js";
 import type * as wallets from "../wallets.js";
+import type * as withdrawals from "../withdrawals.js";
 
 import type {
   ApiFromModules,
@@ -104,6 +106,7 @@ declare const fullApi: ApiFromModules<{
   adminTeam: typeof adminTeam;
   adminTransactions: typeof adminTransactions;
   adminUsers: typeof adminUsers;
+  adminWithdrawals: typeof adminWithdrawals;
   assets: typeof assets;
   attachments: typeof attachments;
   authCore: typeof authCore;
@@ -114,13 +117,13 @@ declare const fullApi: ApiFromModules<{
   devTools: typeof devTools;
   disputes: typeof disputes;
   email: typeof email;
-  fees: typeof fees;
   http: typeof http;
   invites: typeof invites;
   kyc: typeof kyc;
   "lib/adminView": typeof lib_adminView;
   "lib/audit": typeof lib_audit;
   "lib/auth": typeof lib_auth;
+  "lib/balances": typeof lib_balances;
   "lib/constants": typeof lib_constants;
   "lib/countries": typeof lib_countries;
   "lib/crypto": typeof lib_crypto;
@@ -162,6 +165,7 @@ declare const fullApi: ApiFromModules<{
   transactions: typeof transactions;
   users: typeof users;
   wallets: typeof wallets;
+  withdrawals: typeof withdrawals;
 }>;
 
 /**

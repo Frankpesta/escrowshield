@@ -74,10 +74,20 @@ export const PREF_GROUPS: PrefGroup[] = [
   },
   {
     key: "money",
-    label: "Payments, payouts and refunds",
-    description: "Payment confirmations, underpayments, payouts and refunds sent.",
+    label: "Payments, balance and withdrawals",
+    description: "Payment confirmations, underpayments, money added to your balance, and withdrawals.",
     canDisable: false,
-    types: ["payment_submitted", "payment_confirmed", "payment_underpaid", "payment_not_found", "settlement_paid"],
+    types: [
+      "payment_submitted",
+      "payment_confirmed",
+      "payment_underpaid",
+      "payment_not_found",
+      "settlement_paid",
+      "balance_credited",
+      "withdrawal_requested",
+      "withdrawal_paid",
+      "withdrawal_rejected",
+    ],
   },
   {
     key: "disputes",

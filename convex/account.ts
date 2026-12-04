@@ -7,6 +7,7 @@ import { TIME } from "./lib/constants";
 import { COUNTRY_CODES } from "./lib/countries";
 import { emails } from "./lib/emailTemplates";
 import { TERMINAL } from "./lib/transitions";
+import { hasAnyBalance } from "./lib/balances";
 import { normalizeUsername, validateUsername } from "./lib/validation";
 import { claimUpload } from "./lib/files";
 import { rateLimit } from "./lib/rateLimit";
@@ -220,7 +221,8 @@ export const closeCheck = query({
   handler: async (ctx) => {
     const { user } = await requireUser(ctx);
     const open = await openDeals(ctx, user._id);
-    return { canClose: open.length === 0, openDeals: open.slice(0, 5).map((t) => ({ id: t._id, ref: t.ref, title: t.title })) , openCount: open.length };
+    const balance = await hasAnyBalance(ctx, user._id);
+    return { hasBalance: balance, canClose: open.length === 0 && !balance, openDeals: open.slice(0, 5).map((t) => ({ id: t._id, ref: t.ref, title: t.title })) , openCount: open.length };
   },
 });
 
@@ -237,6 +239,7 @@ export const close = mutation({
     if (confirm.trim().toLowerCase() !== user.username) fail("INVALID", "Type your username to confirm.");
     const open = await openDeals(ctx, user._id);
     if (open.length) fail("OPEN_DEALS", `Finish or cancel your ${open.length === 1 ? "deal" : `${open.length} deals`} in progress first.`);
+    if (await hasAnyBalance(ctx, user._id)) fail("HAS_BALANCE", "Withdraw your balance first. Your account can be closed once it's empty and no withdrawal is waiting.");
     const now = Date.now();
 
     const drafts = (await ctx.db.query("transactions").withIndex("by_creator", (q) => q.eq("creatorId", user._id)).collect()).filter((t) => t.status === "draft");

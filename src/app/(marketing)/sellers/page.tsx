@@ -48,12 +48,12 @@ export default function SellersGuidePage() {
                     what you&apos;re selling as precisely as you can, and set a realistic delivery window.
                   </p>
                   <p>
-                    When you accept the terms you choose your payout address. It&apos;s locked for the rest of the deal, which
-                    protects you if your account is ever compromised.
+                    When the buyer accepts your delivery, our team releases the payment to your EscrowShield balance. You
+                    withdraw it to your own wallet whenever you like; every withdrawal is checked before it&apos;s sent.
                   </p>
                 </>
               ),
-              checklist: ["Clear description of what's included", "Delivery method and window you can meet", "Payout address on the deal's network"],
+              checklist: ["Clear description of what's included", "Delivery method and window you can meet", "A saved wallet to withdraw your balance to"],
             },
             {
               id: "wait",

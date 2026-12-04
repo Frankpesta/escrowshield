@@ -16,7 +16,7 @@ import { MonoValue } from "@/components/app/tx/bits";
 import { FormError } from "@/components/auth/form-bits";
 import { errorMessage } from "@/lib/convex-error";
 
-/** /app/wallets: saved payout & refund wallets, usable in any deal with one click. */
+/** /app/wallets: saved wallets that withdrawals can go to (money model v3). */
 export function WalletsPage() {
   const wallets = useAuthedQuery(api.wallets.list);
   const [removing, setRemoving] = useState<{ id: Id<"payoutWallets">; label: string } | null>(null);
@@ -25,7 +25,7 @@ export function WalletsPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-navy-900">Payout wallets</h1>
-        <p className="mt-1 text-muted-foreground">Save the wallets you get paid or refunded to, then pick them in a deal with one click.</p>
+        <p className="mt-1 text-muted-foreground">Save your own wallets here. You choose one each time you withdraw your balance.</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
@@ -39,7 +39,7 @@ export function WalletsPage() {
           ) : wallets.length === 0 ? (
             <div className="flex flex-col items-center gap-2 p-10 text-center text-sm text-muted-foreground">
               <Wallet className="size-8" />
-              <p>No wallets yet. Add one to use it in your next deal.</p>
+              <p>No wallets yet. Add one to withdraw your balance.</p>
             </div>
           ) : (
             <ul className="divide-y">

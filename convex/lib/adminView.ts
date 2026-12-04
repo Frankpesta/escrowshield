@@ -106,9 +106,11 @@ export function settlementView(s: Doc<"settlements">, asset: Doc<"assets">) {
     kind: s.kind,
     status: s.status,
     amount: formatUnits(s.amount, asset.decimals),
-    destination: s.destination,
+    /** Legacy rows (before balances) were sent on-chain to this address. */
+    destination: s.destination ?? null,
     destinationMemo: s.destinationMemo ?? null,
-    destinationUrl: explorerAddress(asset, s.destination),
+    destinationUrl: s.destination ? explorerAddress(asset, s.destination) : null,
+    recipientId: s.recipientId ?? null,
     reason: s.reason,
     txHash: s.txHash ?? null,
     txUrl: explorerTx(asset, s.txHash),

@@ -44,9 +44,11 @@ export const forTx = query({
           kind: s.kind,
           to: toSeller ? ("seller" as const) : ("buyer" as const),
           amount: formatUnits(s.amount, asset.decimals),
+          // Money model v3: credited to the in-app balance (no on-chain hash). Older rows were sent on-chain.
+          toBalance: !s.txHash,
           txHash: s.txHash ?? null,
           txUrl: s.txHash ? asset.explorerTxUrl.replace("{hash}", s.txHash) : null,
-          destination: mine ? s.destination : null,
+          destination: mine ? (s.destination ?? null) : null,
           paidAt: s.paidAt ?? null,
         };
       });
@@ -61,10 +63,6 @@ export const forTx = query({
       buyer: buyer ? buyer.username : null,
       seller: seller ? seller.username : null,
       priceUsdCents: tx.priceUsdCents,
-      feeUsdCents: tx.feeUsdCents,
-      buyerFeeUsdCents: tx.buyerFeeUsdCents,
-      sellerFeeUsdCents: tx.sellerFeeUsdCents,
-      feePayer: tx.feePayer,
       asset: { symbol: asset.symbol, network: asset.network },
       usdPerUnit: tx.quote?.usdPerUnit ?? null,
       amountReceived: tx.amountReceived ? formatUnits(tx.amountReceived, asset.decimals) : null,

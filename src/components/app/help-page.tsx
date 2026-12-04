@@ -31,7 +31,6 @@ const QUICK = [
   { href: "/help/delivering", label: "Delivering" },
   { href: "/help/payouts-and-refunds", label: "Payouts and refunds" },
   { href: "/help/identity-verification", label: "Identity verification" },
-  { href: "/fees", label: "Fees" },
 ];
 
 function HelpSearch() {

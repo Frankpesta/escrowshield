@@ -11,7 +11,7 @@ import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatUsdCents, networkShort } from "@/lib/format";
-import { fmtDate, fmtDateTime, FEE_PAYER_LABEL } from "@/lib/tx-format";
+import { fmtDate, fmtDateTime } from "@/lib/tx-format";
 import { cn } from "@/lib/utils";
 import { MonoValue, StatusPill } from "./bits";
 import { ContextPanel, type Detail } from "./tx-panels";
@@ -102,8 +102,6 @@ export function TxDetail() {
 
   const txId = d.id as Id<"transactions">;
   const stage = stageOf(d.status);
-  const buyerPays = d.terms.priceUsdCents + d.fees.buyerFeeUsdCents;
-  const sellerGets = d.terms.priceUsdCents - d.fees.sellerFeeUsdCents;
 
   return (
     <div className="space-y-6">
@@ -140,7 +138,7 @@ export function TxDetail() {
           </div>
           <div className="text-right">
             <p className="text-xs text-muted-foreground">{d.role === "buyer" ? "You pay" : "You receive"}</p>
-            <p className="text-2xl font-bold text-navy-900">{formatUsdCents(d.role === "buyer" ? buyerPays : sellerGets)}</p>
+            <p className="text-2xl font-bold text-navy-900">{formatUsdCents(d.terms.priceUsdCents)}</p>
             {d.asset && (
               <p className="text-xs text-muted-foreground">
                 in {d.asset.symbol} · {networkShort(d.asset.network)}
@@ -170,7 +168,7 @@ export function TxDetail() {
         <aside className="space-y-6">
           <TermsCard d={d} />
           {d.other && <PartyCard p={d.other} role={d.role === "buyer" ? "Seller" : "Buyer"} />}
-          {d.lockedAddresses && d.asset && (
+          {d.lockedAddresses && d.asset && (d.lockedAddresses.sellerPayout || d.lockedAddresses.buyerRefund) && (
             <section className="rounded-2xl border bg-white p-5 text-sm">
               <h2 className="font-semibold text-navy-900">Locked wallets</h2>
               <p className="mt-3 text-xs text-muted-foreground">Seller payout</p>
@@ -216,9 +214,6 @@ function TermsCard({ d }: { d: Detail }) {
   const rows: [string, string][] = [
     ["Price", formatUsdCents(d.terms.priceUsdCents)],
     ["Paid in", d.asset ? `${d.asset.symbol} · ${d.asset.network}` : d.terms.assetKey],
-    ["Escrow fee", `${formatUsdCents(d.fees.feeUsdCents)} · ${FEE_PAYER_LABEL[d.terms.feePayer]}`],
-    ["Buyer pays", formatUsdCents(d.terms.priceUsdCents + d.fees.buyerFeeUsdCents)],
-    ["Seller receives", formatUsdCents(d.terms.priceUsdCents - d.fees.sellerFeeUsdCents)],
     ["Delivery window", `${d.terms.deliveryWindowDays} days after payment`],
   ];
   if (d.terms.swapDetails) rows.push(["Seller sends", `${d.terms.swapDetails.amount} ${d.terms.swapDetails.assetSymbol} on ${d.terms.swapDetails.network}`]);

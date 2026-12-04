@@ -63,8 +63,6 @@ export default function BuyersGuidePage() {
                 "Exact item description, quantity and condition",
                 "Delivery method and delivery window",
                 "Price in USD and the coin you'll pay with",
-                "Who pays the fee",
-                "Your refund address on the same network",
               ],
             },
             {

@@ -20,6 +20,7 @@ import * as adminPlatform from "../../convex/adminPlatform";
 import * as adminSupport from "../../convex/adminSupport";
 import * as adminTeam from "../../convex/adminTeam";
 import * as adminContent from "../../convex/adminContent";
+import * as adminWithdrawals from "../../convex/adminWithdrawals";
 
 /** M5 "done when": release, refund, split, underpay → top-up and overpay all work;
  *  marking paid twice is impossible; the audit log has every action. */
@@ -31,7 +32,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const DUE = "1548.75"; // $1,500 + 3.25% buyer fee at $1/USDT
+const DUE = "1537.5"; // $1,500 + 2.5% (half the 5% fee) at $1/USDT
 
 async function auditActions(t: T) {
   return (await t.run((ctx) => ctx.db.query("auditLog").collect())).map((a) => a.action);
@@ -76,10 +77,10 @@ describe("payment confirmation", () => {
     expect(await w.admin.client.mutation(api.adminPayments.confirm, { txId: w.id, amount: DUE })).toEqual({ status: "funded" });
     const tx = (await getTx(t, w.id))!;
     expect(tx.status).toBe("funded");
-    expect(tx.amountReceived).toBe("1548750000");
+    expect(tx.amountReceived).toBe("1537500000");
     expect(Math.abs(tx.deliveryDeadline! - (Date.now() + 7 * DAY))).toBeLessThan(1000);
     const ledger = await t.run((ctx) => ctx.db.query("holdingsLedger").collect());
-    expect(ledger).toMatchObject([{ direction: "in", amount: "1548750000", refId: hash("a") }]);
+    expect(ledger).toMatchObject([{ direction: "in", amount: "1537500000", refId: hash("a") }]);
     expect(await auditActions(t)).toContain("payment.confirm");
 
     await expectCode(w.admin.client.mutation(api.adminPayments.confirm, { txId: w.id, amount: DUE }), "INVALID_STATE");
@@ -100,7 +101,7 @@ describe("payment confirmation", () => {
     let tx = (await getTx(t, w.id))!;
     expect(tx.status).toBe("underpaid");
     const info = await w.buyer.client.query(api.payments.info, { txId: w.id });
-    expect(info.shortfallDisplay).toBe("548.75");
+    expect(info.shortfallDisplay).toBe("537.5");
 
     await expectCode(w.buyer.client.mutation(api.payments.submitTopup, { txId: w.id, txHash: hash("a") }), "HASH_USED");
     await expectCode(w.seller.client.mutation(api.payments.submitTopup, { txId: w.id, txHash: hash("b") }), "FORBIDDEN");
@@ -108,12 +109,12 @@ describe("payment confirmation", () => {
     expect((await getTx(t, w.id))!.status).toBe("payment_submitted");
     const row = (await w.admin.client.query(api.adminPayments.queue, {})).submitted[0]!;
     expect(row.isTopup).toBe(true);
-    expect(row.shortfall).toBe("548.75");
+    expect(row.shortfall).toBe("537.5");
 
-    await w.admin.client.mutation(api.adminPayments.confirm, { txId: w.id, amount: "548.75" });
+    await w.admin.client.mutation(api.adminPayments.confirm, { txId: w.id, amount: "537.5" });
     tx = (await getTx(t, w.id))!;
     expect(tx.status).toBe("funded");
-    expect(tx.amountReceived).toBe("1548750000");
+    expect(tx.amountReceived).toBe("1537500000");
     expect(await auditActions(t)).toEqual(expect.arrayContaining(["payment.underpaid", "payment.confirm"]));
   });
 
@@ -140,65 +141,71 @@ describe("payment confirmation", () => {
   });
 });
 
-describe("release & refund", () => {
+describe("release & refund (to balances)", () => {
   async function accepted(t: T, amount = DUE) {
     const w = await reportedPayment(t);
     await w.admin.client.mutation(api.adminPayments.confirm, { txId: w.id, amount });
     await deliverAndAccept(t, w, w.id);
     return w;
   }
+  const balanceOf = (t: T, userId: Id<"users">) =>
+    t.run(async (ctx) => {
+      const b = await ctx.db.query("balances").withIndex("by_user_asset", (q) => q.eq("userId", userId).eq("assetKey", "USDT_TRON")).unique();
+      return { available: b?.available ?? "0", pending: b?.pending ?? "0" };
+    });
 
-  it("release: prepare → mark paid completes the deal, once only", async () => {
+  it("release: prepare → credit puts the seller's share in their balance and completes the deal, once only", async () => {
     const t = setup();
     const w = await accepted(t);
     const q = await w.admin.client.query(api.adminSettlements.queue, {});
-    expect(q.release[0]!.preview.release).toMatchObject({ toSeller: "1500", platformFee: "48.75" });
+    expect(q.release[0]!.preview.release).toMatchObject({ toSeller: "1462.5", platformFee: "75" });
 
+    await expectCode(w.admin.client.mutation(api.adminSettlements.credit, { txId: w.id }), "INVALID_STATE");
     await expectCode(w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "refund", reason: "Testing refund" }), "INVALID_STATE");
-    const { settlementIds } = await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "release", reason: "Buyer accepted delivery." });
+    await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "release", reason: "Buyer accepted delivery." });
     await expectCode(w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "release", reason: "Again please" }), "ALREADY_PREPARED");
     const [row] = await settlementsOf(t, w.id);
-    expect(row).toMatchObject({ kind: "release", amount: "1500000000", destination: SELLER_WALLET, status: "pending" });
+    expect(row).toMatchObject({ kind: "release", amount: "1462500000", recipientId: w.seller.userId, status: "pending" });
 
-    await expectCode(w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[0]!, txHash: "bad" }), "INVALID_HASH");
-    await expectCode(w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[0]!, txHash: hash("a") }), "HASH_USED");
-    expect(await w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[0]!, txHash: hash("f"), networkFee: "1.1" })).toEqual({ settled: true });
-    await expectCode(w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[0]!, txHash: hash("e") }), "ALREADY_PAID");
+    expect(await w.admin.client.mutation(api.adminSettlements.credit, { txId: w.id })).toEqual({ settled: true });
+    await expectCode(w.admin.client.mutation(api.adminSettlements.credit, { txId: w.id }), "INVALID_STATE");
+    expect(await balanceOf(t, w.seller.userId)).toEqual({ available: "1462500000", pending: "0" });
+    expect(await balanceOf(t, w.buyer.userId)).toEqual({ available: "0", pending: "0" });
 
     const tx = (await getTx(t, w.id))!;
-    expect(tx).toMatchObject({ status: "completed", payoutTxHash: hash("f"), payoutAmount: "1500000000", resolution: "release" });
+    expect(tx).toMatchObject({ status: "completed", payoutAmount: "1462500000", resolution: "release" });
     expect((await t.run((ctx) => ctx.db.get(w.seller.userId)))!.completedCount).toBe(1);
     await expectCode(w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "release", reason: "Pay twice?" }), "INVALID_STATE");
 
+    // Nothing has left the company wallet yet: the seller's balance is owed until withdrawn.
     const [h] = await w.admin.client.query(api.adminReports.holdings, {});
-    expect(h).toMatchObject({ totalIn: DUE, totalOut: "1500", ledgerBalance: "48.75", heldForDeals: "0", retained: "48.75", mismatch: false });
+    expect(h).toMatchObject({ totalIn: DUE, totalOut: "0", ledgerBalance: DUE, heldForDeals: "0", heldInBalances: "1462.5", retained: "75", mismatch: false });
   });
 
-  it("overpayment above tolerance is refunded alongside the payout; the deal completes after both", async () => {
+  it("overpayment above tolerance goes back to the buyer's balance with the release", async () => {
     const t = setup();
     const w = await accepted(t, "1600");
     expect((await getTx(t, w.id))!.flags).toContain("overpaid");
-    const { settlementIds } = await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "release", reason: "Buyer accepted delivery." });
+    await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "release", reason: "Buyer accepted delivery." });
     const rows = await settlementsOf(t, w.id);
-    expect(rows.map((r) => [r.kind, r.amount, r.destination])).toEqual([
-      ["release", "1500000000", SELLER_WALLET],
-      ["overpay_refund", "51250000", BUYER_WALLET],
+    expect(rows.map((r) => [r.kind, r.amount, r.recipientId])).toEqual([
+      ["release", "1462500000", w.seller.userId],
+      ["overpay_refund", "62500000", w.buyer.userId],
     ]);
-    expect(await w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[0]!, txHash: hash("1") })).toEqual({ settled: false });
-    expect((await getTx(t, w.id))!.status).toBe("accepted");
-    await expectCode(w.admin.client.mutation(api.adminSettlements.cancelPrepared, { txId: w.id, reason: "Changed my mind" }), "PARTLY_PAID");
-    expect(await w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[1]!, txHash: hash("2") })).toEqual({ settled: true });
-    expect((await getTx(t, w.id))!).toMatchObject({ status: "completed", refundTxHash: hash("2"), refundAmount: "51250000" });
+    await w.admin.client.mutation(api.adminSettlements.credit, { txId: w.id });
+    expect((await getTx(t, w.id))!).toMatchObject({ status: "completed", refundAmount: "62500000" });
+    expect((await balanceOf(t, w.buyer.userId)).available).toBe("62500000");
   });
 
   it("overpayment inside tolerance goes to the seller with no extra row", async () => {
     const t = setup();
-    const w = await accepted(t, "1550");
+    // 2.5 over 1537.5 is within the 0.5% tolerance (7.69).
+    const w = await accepted(t, "1540");
     await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "release", reason: "Buyer accepted delivery." });
-    expect((await settlementsOf(t, w.id)).map((r) => r.amount)).toEqual(["1501250000"]);
+    expect((await settlementsOf(t, w.id)).map((r) => r.amount)).toEqual(["1465000000"]);
   });
 
-  it("refund after a missed delivery window returns everything to the locked refund wallet", async () => {
+  it("refund after a missed delivery window returns everything to the buyer's balance", async () => {
     const t = setup();
     const w = await reportedPayment(t, { deliveryWindowDays: 1 });
     await w.admin.client.mutation(api.adminPayments.confirm, { txId: w.id, amount: DUE });
@@ -207,10 +214,11 @@ describe("release & refund", () => {
     w.admin = await makeUser(t, { username: "boss2", admin: true }); // admin sessions idle out after 30 min
     const q = await w.admin.client.query(api.adminSettlements.queue, {});
     expect(q.refund.map((r) => r.id)).toEqual([w.id]);
-    const { settlementIds } = await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "refund", reason: "Seller missed the delivery window." });
-    expect((await settlementsOf(t, w.id))[0]).toMatchObject({ kind: "refund", amount: "1548750000", destination: BUYER_WALLET });
-    await w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[0]!, txHash: hash("9") });
-    expect((await getTx(t, w.id))!).toMatchObject({ status: "refunded", refundDue: false, refundTxHash: hash("9") });
+    await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "refund", reason: "Seller missed the delivery window." });
+    expect((await settlementsOf(t, w.id))[0]).toMatchObject({ kind: "refund", amount: "1537500000", recipientId: w.buyer.userId });
+    await w.admin.client.mutation(api.adminSettlements.credit, { txId: w.id });
+    expect((await getTx(t, w.id))!).toMatchObject({ status: "refunded", refundDue: false, refundAmount: "1537500000" });
+    expect((await balanceOf(t, w.buyer.userId)).available).toBe("1537500000");
   });
 
   it("an underpaid deal can be refunded what was received", async () => {
@@ -218,12 +226,12 @@ describe("release & refund", () => {
     const w = await reportedPayment(t);
     await w.admin.client.mutation(api.adminPayments.confirm, { txId: w.id, amount: "700" });
     await expectCode(w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "release", reason: "Not allowed here" }), "INVALID_STATE");
-    const { settlementIds } = await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "refund", reason: "Buyer never topped up." });
-    await w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[0]!, txHash: hash("7") });
+    await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "refund", reason: "Buyer never topped up." });
+    await w.admin.client.mutation(api.adminSettlements.credit, { txId: w.id });
     expect((await getTx(t, w.id))!).toMatchObject({ status: "refunded", refundAmount: "700000000" });
   });
 
-  it("split on a dispute pays both sides, closes the dispute, and can be cancelled before payment", async () => {
+  it("split on a dispute credits both sides, closes the dispute, and can be cancelled before crediting", async () => {
     const t = setup();
     const w = await reportedPayment(t);
     await w.admin.client.mutation(api.adminPayments.confirm, { txId: w.id, amount: DUE });
@@ -233,20 +241,21 @@ describe("release & refund", () => {
     await expectCode(w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "split", sellerPercent: 100, reason: "Split it" }), "INVALID");
     await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "split", sellerPercent: 50, reason: "Wrong share" });
     await w.admin.client.mutation(api.adminSettlements.cancelPrepared, { txId: w.id, reason: "Wrong share chosen" });
-    const { settlementIds } = await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "split", sellerPercent: 60, reason: "Partly as described." });
+    await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "split", sellerPercent: 60, reason: "Partly as described." });
     const rows = (await settlementsOf(t, w.id)).filter((r) => r.status === "pending");
     expect(rows.map((r) => [r.kind, r.amount])).toEqual([
-      ["split_release", "900000000"],
-      ["split_refund", "600000000"],
+      ["split_release", "877500000"],
+      ["split_refund", "585000000"],
     ]);
-    await w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[0]!, txHash: hash("3") });
-    await w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[1]!, txHash: hash("4") });
-    expect((await getTx(t, w.id))!).toMatchObject({ status: "completed", resolution: "split", payoutAmount: "900000000", refundAmount: "600000000" });
+    await w.admin.client.mutation(api.adminSettlements.credit, { txId: w.id });
+    expect((await getTx(t, w.id))!).toMatchObject({ status: "completed", resolution: "split", payoutAmount: "877500000", refundAmount: "585000000" });
+    expect((await balanceOf(t, w.seller.userId)).available).toBe("877500000");
+    expect((await balanceOf(t, w.buyer.userId)).available).toBe("585000000");
     const dispute = await t.run((ctx) => ctx.db.query("disputes").first());
-    expect(dispute).toMatchObject({ status: "resolved", outcome: "split", splitSellerAmount: "900000000", splitBuyerAmount: "600000000" });
+    expect(dispute).toMatchObject({ status: "resolved", outcome: "split", splitSellerAmount: "877500000", splitBuyerAmount: "585000000" });
   });
 
-  it("a dispute opened after a release is prepared voids the unpaid release", async () => {
+  it("a dispute opened after a release is prepared voids the uncredited release", async () => {
     const t = setup();
     const w = await accepted(t);
     await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "release", reason: "Buyer accepted delivery." });
@@ -255,16 +264,16 @@ describe("release & refund", () => {
     expect((await settlementsOf(t, w.id)).map((r) => r.status)).toEqual(["cancelled"]);
   });
 
-  it("holds block payouts until released", async () => {
+  it("holds block crediting until released", async () => {
     const t = setup();
     const w = await accepted(t);
-    const { settlementIds } = await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "release", reason: "Buyer accepted delivery." });
+    await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "release", reason: "Buyer accepted delivery." });
     await w.admin.client.mutation(api.adminTransactions.hold, { txId: w.id, reason: "Checking a fraud report." });
     expect((await getTx(t, w.id))!).toMatchObject({ status: "on_hold", statusBeforeHold: "accepted" });
-    await expectCode(w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[0]!, txHash: hash("5") }), "ON_HOLD");
+    await expectCode(w.admin.client.mutation(api.adminSettlements.credit, { txId: w.id }), "ON_HOLD");
     await w.admin.client.mutation(api.adminTransactions.releaseHold, { txId: w.id, reason: "Report was unfounded." });
     expect((await getTx(t, w.id))!.status).toBe("accepted");
-    await w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[0]!, txHash: hash("5") });
+    await w.admin.client.mutation(api.adminSettlements.credit, { txId: w.id });
     expect((await getTx(t, w.id))!.status).toBe("completed");
   });
 });
@@ -278,8 +287,8 @@ describe("audit log, notes and kill switch", () => {
     await w.admin.client.mutation(api.adminTransactions.hold, { txId: w.id, reason: "Routine check." });
     await w.admin.client.mutation(api.adminTransactions.releaseHold, { txId: w.id, reason: "All fine." });
     await deliverAndAccept(t, w, w.id);
-    const { settlementIds } = await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "release", reason: "Buyer accepted delivery." });
-    await w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[0]!, txHash: hash("6") });
+    await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "release", reason: "Buyer accepted delivery." });
+    await w.admin.client.mutation(api.adminSettlements.credit, { txId: w.id });
 
     const { rows } = await w.admin.client.query(api.adminAudit.list, {});
     expect(rows.map((r) => r.action).reverse()).toEqual([
@@ -288,7 +297,7 @@ describe("audit log, notes and kill switch", () => {
       "tx.hold",
       "tx.release_hold",
       "settlement.prepare",
-      "settlement.mark_paid",
+      "settlement.credit",
     ]);
     expect(rows.every((r) => r.actor === "boss")).toBe(true);
     const filtered = await w.admin.client.query(api.adminAudit.list, { action: "settlement." });
@@ -332,11 +341,11 @@ describe("overview dashboard", () => {
 
     await w.admin.client.mutation(api.adminPayments.confirm, { txId: w.id, amount: DUE });
     await deliverAndAccept(t, w, w.id);
-    const { settlementIds } = await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "release", reason: "Buyer accepted delivery." });
-    await w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[0]!, txHash: hash("8") });
+    await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "release", reason: "Buyer accepted delivery." });
+    await w.admin.client.mutation(api.adminSettlements.credit, { txId: w.id });
 
     d = await w.admin.client.query(api.adminReports.dashboard, { days: 7, tzOffsetMinutes: 60 });
-    expect(d.kpis.current).toEqual({ started: 1, fundedUsdCents: 150_000, feesUsdCents: 4_875, settled: 1 });
+    expect(d.kpis.current).toEqual({ started: 1, fundedUsdCents: 150_000, feesUsdCents: 7_500, settled: 1 });
     expect(d.kpis.previous).toEqual({ started: 0, fundedUsdCents: 0, feesUsdCents: 0, settled: 0 });
     expect(d.series.at(-1)).toMatchObject({ fundedUsdCents: 150_000, fundedCount: 1 });
     expect(d.kpis.heldUsdCents).toBe(0);
@@ -347,7 +356,7 @@ describe("overview dashboard", () => {
 });
 
 describe("admin-only access", () => {
-  const MODULES = { adminPayments, adminSettlements, adminTransactions, adminAudit, adminReports, adminSettings, adminDisputes, adminRisk, adminAlerts, adminUsers, adminPlatform, adminSupport, adminTeam, adminContent };
+  const MODULES = { adminPayments, adminSettlements, adminTransactions, adminAudit, adminReports, adminSettings, adminDisputes, adminRisk, adminAlerts, adminUsers, adminPlatform, adminSupport, adminTeam, adminContent, adminWithdrawals };
 
   it("rejects ordinary users (even KYC-approved) from every admin function", async () => {
     const t = setup();
@@ -367,6 +376,10 @@ describe("admin-only access", () => {
       adminRowId: (await ctx.db.query("admins").first())!._id,
       inviteId: await ctx.db.insert("authTokens", { purpose: "admin_invite", email: "new@example.com", tokenHash: "h", attempts: 0, expiresAt: Date.now() + 1e6, createdAt: 0 }),
     }));
+    const withdrawalId = await t.run(async (ctx) => {
+      const walletId = await ctx.db.insert("payoutWallets", { userId: buyer.userId, assetKey: "USDT_TRON", address: BUYER_WALLET, label: "x", status: "active" });
+      return await ctx.db.insert("withdrawals", { userId: buyer.userId, assetKey: "USDT_TRON", amount: "1", walletId, destination: BUYER_WALLET, status: "requested", flags: [], requestedAt: 0 });
+    });
     const ARGS: Record<string, Record<string, unknown>> = {
       "adminPayments:queue": {},
       "adminPayments:confirm": { txId: id, amount: "1" },
@@ -375,7 +388,7 @@ describe("admin-only access", () => {
       "adminSettlements:list": {},
       "adminSettlements:prepare": { txId: id, kind: "release", reason: "reason here" },
       "adminSettlements:cancelPrepared": { txId: id, reason: "reason here" },
-      "adminSettlements:markPaid": { settlementId: sid, txHash: hash("1") },
+      "adminSettlements:credit": { txId: id },
       "adminTransactions:list": {},
       "adminTransactions:get": { id },
       "adminTransactions:addNote": { txId: id, body: "note" },
@@ -436,6 +449,12 @@ describe("admin-only access", () => {
       "adminContent:setPublished": { id: contentId, published: true },
       "adminContent:remove": { id: contentId, reason: "reason here" },
       "adminReports:monthly": { tzOffsetMinutes: 0 },
+      "adminWithdrawals:list": {},
+      "adminWithdrawals:counts": {},
+      "adminWithdrawals:approve": { id: withdrawalId, txHash: hash("1") },
+      "adminWithdrawals:reject": { id: withdrawalId, reason: "reason here" },
+      "adminWithdrawals:adjustAmount": { id: withdrawalId, amount: "1", reason: "reason here" },
+      "adminWithdrawals:setLimits": { key: "USDT_TRON", min: "10", reason: "reason here" },
       "adminAlerts:feed": {},
       "adminAlerts:markAllRead": {},
       "adminAlerts:settings": {},

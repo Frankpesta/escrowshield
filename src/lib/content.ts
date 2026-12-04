@@ -57,13 +57,6 @@ export async function getEnabledAssets() {
   return await fetchQuery(api.assets.listEnabled, {});
 }
 
-export async function getFeeTiers() {
-  "use cache";
-  cacheLife("minutes");
-  cacheTag("fees");
-  return await fetchQuery(api.fees.tiers, {});
-}
-
 export async function getPublicProfile(username: string) {
   "use cache";
   cacheLife("minutes");

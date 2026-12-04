@@ -16,6 +16,7 @@ export const RATE = {
   uploadUrl: { max: 60, window: TIME.HOUR, what: "upload files" },
   kycUpload: { max: 20, window: TIME.HOUR, what: "upload documents" },
   avatar: { max: 10, window: TIME.HOUR, what: "change your photo" },
+  withdrawal: { max: 10, window: TIME.HOUR, what: "request withdrawals" },
 } as const;
 
 export type RateKey = keyof typeof RATE;

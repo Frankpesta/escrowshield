@@ -21,7 +21,7 @@ export function SettlementsList() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Settlements" description="Every payout and refund the team has prepared or sent." />
+      <PageHeader title="Settlements" description="Every payout and refund the team has prepared, credited to a balance, or (before balances) sent on-chain." />
       <div role="tablist" className="inline-flex rounded-lg border bg-white p-1">
         {(["", "pending", "paid", "cancelled"] as Status[]).map((s) => (
           <button
@@ -52,7 +52,7 @@ export function SettlementsList() {
                 <TableHead>Deal</TableHead>
                 <TableHead>Type</TableHead>
                 <TableHead className="text-right">Amount</TableHead>
-                <TableHead className="hidden lg:table-cell">Destination</TableHead>
+                <TableHead className="hidden lg:table-cell">To</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="hidden md:table-cell">When</TableHead>
               </TableRow>
@@ -74,10 +74,16 @@ export function SettlementsList() {
                     <Amount value={s.amount} symbol={s.symbol} />
                   </TableCell>
                   <TableCell className="hidden lg:table-cell">
-                    <MonoValue value={s.destination} href={s.destinationUrl ?? undefined} />
+                    {s.destination ? (
+                      <MonoValue value={s.destination} href={s.destinationUrl ?? undefined} />
+                    ) : (
+                      <span className="text-sm">{s.recipient ? `@${s.recipient}'s balance` : "Balance"}</span>
+                    )}
                   </TableCell>
                   <TableCell>
-                    <Tag tone={s.status === "paid" ? "success" : s.status === "pending" ? "warning" : "neutral"}>{s.status}</Tag>
+                    <Tag tone={s.status === "paid" ? "success" : s.status === "pending" ? "warning" : "neutral"}>
+                      {s.status === "paid" ? (s.txHash ? "sent" : "credited") : s.status === "pending" ? "prepared" : s.status}
+                    </Tag>
                     {s.txHash && (
                       <div className="mt-1">
                         <MonoValue value={s.txHash} href={s.txUrl ?? undefined} />

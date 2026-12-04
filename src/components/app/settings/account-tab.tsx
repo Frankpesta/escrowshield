@@ -45,6 +45,14 @@ function CloseAccount({ username }: { username: string }) {
     <Section title="Close account" className="border-red-200">
       {!check ? (
         <Skeleton className="h-16 w-full" />
+      ) : !check.canClose && check.openCount === 0 && check.hasBalance ? (
+        <p className="text-sm text-muted-foreground">
+          You still have money in your EscrowShield balance.{" "}
+          <Link href="/app/balance" className="font-medium text-emerald-700 hover:underline">
+            Withdraw it
+          </Link>{" "}
+          first; you can close your account once it&apos;s empty and no withdrawal is waiting.
+        </p>
       ) : !check.canClose ? (
         <div className="space-y-3 text-sm">
           <p className="text-muted-foreground">

@@ -1,33 +1,27 @@
 import { v } from "convex/values";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
-import { cancelPending, prepareSettlement, settlementsOf } from "./lib/settlementStore";
-import { promoteIfEligible } from "./lib/tiers";
+import { cancelPending, creditPrepared, prepareSettlement, settlementsOf } from "./lib/settlementStore";
 import { fail, requireAdmin } from "./lib/auth";
 import { audit, requireReason } from "./lib/audit";
-import { assertNotOwnDeal, loadAsset, loadTx, parseAdminAmount, previewPlans, settleContext, settleKindsFor, settlementView, userBrief } from "./lib/adminView";
+import { assertNotOwnDeal, loadAsset, loadTx, previewPlans, settleContext, settleKindsFor, settlementView, userBrief } from "./lib/adminView";
 import { formatUnits } from "./lib/money";
-import { notifyUser } from "./lib/notify";
-import type { SettleKind } from "./lib/settlement";
-import { applyTransition, logEvent } from "./lib/transitions";
-import { isValidTxHash } from "./lib/txRules";
+import { logEvent } from "./lib/transitions";
 
 /**
- * Release & refund queue (plan M5). Two steps, so nothing is paid by accident:
- *  1. prepare — an admin picks release / refund / split; the amounts and destinations are
- *     computed from the frozen quote and the LOCKED addresses (never typed in).
- *  2. mark paid — after sending the crypto from the company wallet, the admin records the
- *     tx hash per settlement row. When the last row is paid the deal completes / refunds.
- * A settlement row can be paid once; a tx hash can be used once.
+ * Release & refund queue (plan M5, money model v3). Two steps, so nothing moves by accident:
+ *  1. prepare — an admin picks release / refund / split; amounts come from the frozen quote.
+ *  2. credit — the amounts are credited to the seller's and/or buyer's in-app balance and
+ *     the deal settles. Users then withdraw, and each withdrawal is approved by an admin.
  */
 
 type Kind = Doc<"settlements">["kind"];
 const KIND_LABEL: Record<Kind, string> = {
-  release: "Payout to seller",
-  refund: "Refund to buyer",
-  split_release: "Split: seller share",
-  split_refund: "Split: buyer share",
-  overpay_refund: "Overpayment refund to buyer",
+  release: "Payout to seller's balance",
+  refund: "Refund to buyer's balance",
+  split_release: "Split: seller's share to balance",
+  split_refund: "Split: buyer's share to balance",
+  overpay_refund: "Overpayment back to buyer's balance",
 };
 
 async function queueRow(ctx: QueryCtx, tx: Doc<"transactions">) {
@@ -49,8 +43,6 @@ async function queueRow(ctx: QueryCtx, tx: Doc<"transactions">) {
     refundDue: tx.refundDue,
     cancelRequest: tx.cancelRequest ? { at: tx.cancelRequest.at, reason: tx.cancelRequest.reason } : null,
     flags: tx.flags,
-    sellerPayoutAddress: tx.sellerPayoutAddress ?? null,
-    buyerRefundAddress: tx.buyerRefundAddress ?? null,
     kinds: settleKindsFor(tx.status),
     preview: previewPlans(tx, c),
     settlements: rows.map((s) => ({ ...settlementView(s, c.asset), label: KIND_LABEL[s.kind] })),
@@ -108,6 +100,7 @@ export const list = query({
         assets.set(s.assetKey, asset);
         const tx = await ctx.db.get(s.txId);
         const paidBy = s.paidBy ? await ctx.db.get(s.paidBy) : null;
+        const recipient = s.recipientId ? await ctx.db.get(s.recipientId) : null;
         return {
           ...settlementView(s, asset),
           label: KIND_LABEL[s.kind],
@@ -115,6 +108,7 @@ export const list = query({
           network: asset.network,
           tx: tx ? { id: tx._id, ref: tx.ref, title: tx.title, status: tx.status } : null,
           paidBy: paidBy?.username ?? null,
+          recipient: recipient?.username ?? null,
         };
       }),
     );
@@ -165,135 +159,16 @@ export const cancelPrepared = mutation({
   },
 });
 
-/** Step 2: the admin sent the crypto; record the hash. The last row settles the deal. */
-export const markPaid = mutation({
-  args: { settlementId: v.id("settlements"), txHash: v.string(), networkFee: v.optional(v.string()) },
+/**
+ * Step 2: credit the prepared amounts to the parties' in-app balances and settle the deal.
+ * Crypto leaves the company wallet later, when an admin approves a withdrawal.
+ */
+export const credit = mutation({
+  args: { txId: v.id("transactions") },
   handler: async (ctx, a) => {
     const admin = await requireAdmin(ctx);
-    const s = await ctx.db.get(a.settlementId);
-    if (!s) fail("NOT_FOUND", "Settlement not found.");
-    if (s.status === "paid") fail("ALREADY_PAID", "This settlement is already marked paid.");
-    if (s.status === "cancelled") fail("CANCELLED", "This settlement was cancelled.");
-    const tx = await loadTx(ctx, s.txId);
-    assertNotOwnDeal(admin, tx);
-    if (tx.status === "on_hold") fail("ON_HOLD", "The deal is on hold. Release the hold before paying.");
-    const asset = await loadAsset(ctx, s.assetKey);
-    const hash = a.txHash.trim();
-    if (!isValidTxHash(asset, hash)) fail("INVALID_HASH", `That doesn't look like a ${asset.network} transaction hash.`);
-    const usedBySettlement = await ctx.db
-      .query("settlements")
-      .withIndex("by_txHash", (q) => q.eq("txHash", hash))
-      .first();
-    const usedByPayment = await ctx.db
-      .query("transactions")
-      .withIndex("by_paymentTxHash", (q) => q.eq("paymentTxHash", hash))
-      .first();
-    const usedInLedger = await ctx.db
-      .query("holdingsLedger")
-      .withIndex("by_refId", (q) => q.eq("refId", hash))
-      .first();
-    if (usedBySettlement || usedByPayment || usedInLedger) fail("HASH_USED", "That transaction hash is already recorded. Each transfer can only be recorded once.");
-    const networkFee = a.networkFee?.trim() ? parseAdminAmount(a.networkFee, asset.decimals) : undefined;
-    if (networkFee !== undefined && networkFee >= BigInt(s.amount)) fail("INVALID_AMOUNT", "The network fee can't be more than the amount sent.");
-
-    const now = Date.now();
-    await ctx.db.patch(s._id, { status: "paid", paidBy: admin.user._id, paidAt: now, txHash: hash, networkFee: networkFee?.toString() });
-    await ctx.db.insert("holdingsLedger", {
-      assetKey: asset.key,
-      direction: "out",
-      amount: s.amount,
-      txId: tx._id,
-      refType: "settlement",
-      refId: hash,
-      note: s.kind,
-      at: now,
-    });
-
-    const rows = (await settlementsOf(ctx, tx._id)).filter((r) => r.status !== "cancelled");
-    const stillPending = rows.filter((r) => r._id !== s._id && r.status === "pending");
-    const fmt = (units: string) => `${formatUnits(units, asset.decimals)} ${asset.symbol}`;
-    let settled = false;
-
-    if (stillPending.length === 0) {
-      const paid = rows.map((r) => (r._id === s._id ? { ...r, txHash: hash } : r));
-      const payout = paid.find((r) => r.kind === "release" || r.kind === "split_release");
-      const refund = paid.find((r) => r.kind === "refund" || r.kind === "split_refund") ?? paid.find((r) => r.kind === "overpay_refund");
-      const decision = tx.resolution as SettleKind | undefined;
-      if (decision === "refund") {
-        await applyTransition(ctx, tx, "mark_refunded", { actor: "admin", userId: admin.user._id }, {
-          patch: { refundTxHash: refund?.txHash, refundAmount: refund?.amount, refundDue: false },
-          data: { txHash: refund?.txHash, amount: refund?.amount },
-        });
-      } else {
-        await applyTransition(ctx, tx, "mark_released", { actor: "admin", userId: admin.user._id }, {
-          patch: {
-            payoutTxHash: payout?.txHash,
-            payoutAmount: payout?.amount,
-            refundTxHash: refund?.txHash,
-            refundAmount: refund?.amount,
-            refundDue: false,
-          },
-          data: { decision, payoutTxHash: payout?.txHash, refundTxHash: refund?.txHash },
-        });
-        for (const id of [tx.sellerId, tx.buyerId]) {
-          const u = id && (await ctx.db.get(id));
-          if (u) await ctx.db.patch(u._id, { completedCount: u.completedCount + 1 });
-        }
-      }
-      // A disputed deal that settles closes its dispute with the decision taken.
-      const dispute = await ctx.db
-        .query("disputes")
-        .withIndex("by_tx", (q) => q.eq("txId", tx._id))
-        .order("desc")
-        .first();
-      if (dispute && dispute.status !== "resolved" && decision && decision !== "split") {
-        // Release = the buyer lost the dispute; refund = the seller lost it.
-        const loser = decision === "release" ? tx.buyerId : tx.sellerId;
-        const u = loser && (await ctx.db.get(loser));
-        if (u) await ctx.db.patch(u._id, { disputesLost: (u.disputesLost ?? 0) + 1 });
-      }
-      if (dispute && dispute.status !== "resolved" && decision) {
-        await ctx.db.patch(dispute._id, {
-          status: "resolved",
-          outcome: decision,
-          decidedBy: admin.user._id,
-          resolvedAt: now,
-          splitSellerAmount: decision === "split" ? payout?.amount : undefined,
-          splitBuyerAmount: decision === "split" ? paid.find((r) => r.kind === "split_refund")?.amount : undefined,
-        });
-      }
-      if (decision !== "refund") for (const id of [tx.sellerId, tx.buyerId]) await promoteIfEligible(ctx, id);
-      settled = true;
-    } else {
-      await logEvent(ctx, tx._id, "settlement_paid", { actor: "admin", userId: admin.user._id }, { kind: s.kind, txHash: hash });
-    }
-
-    await audit(ctx, admin, {
-      action: "settlement.mark_paid",
-      entityType: "settlement",
-      entityId: s._id,
-      before: { status: "pending" },
-      after: { status: "paid", txHash: hash, amount: s.amount, kind: s.kind, txId: tx._id, dealSettled: settled },
-    });
-
-    // Tell each recipient about their transfer.
-    const recipient = s.kind === "release" || s.kind === "split_release" ? tx.sellerId : tx.buyerId;
-    const what = s.kind === "release" || s.kind === "split_release" ? "Your payout" : s.kind === "overpay_refund" ? "Your overpayment refund" : "Your refund";
-    await notifyUser(ctx, recipient, {
-      type: "settlement_paid",
-      title: `${what} was sent: ${tx.title}`,
-      body: `We sent ${fmt(s.amount)} to ${s.destination}. Transaction hash: ${hash}`,
-      txId: tx._id,
-    });
-    if (settled) {
-      const other = recipient === tx.sellerId ? tx.buyerId : tx.sellerId;
-      await notifyUser(ctx, other, {
-        type: tx.resolution === "refund" ? "deal_refunded" : "deal_completed",
-        title: `${tx.resolution === "refund" ? "Deal refunded" : "Deal settled"}: ${tx.title}`,
-        body: tx.resolution === "refund" ? "The buyer has been refunded and the deal is closed." : "The deal is settled and closed. Thanks for using EscrowShield.",
-        txId: tx._id,
-      });
-    }
-    return { settled };
+    const tx = await loadTx(ctx, a.txId);
+    await creditPrepared(ctx, admin, tx);
+    return { settled: true };
   },
 });

@@ -7,13 +7,13 @@ import { notifyUser } from "./lib/notify";
 import { assertNewDealsOpen, checkTerms, diffTerms, normalizeTerms, snapshotOf, termsV } from "./lib/terms";
 import { getSetting } from "./lib/settings";
 import { TX_LIMITS } from "./lib/txRules";
-import { addressPatch } from "./transactions";
 import { assertDealWithinLimits, assertWithinPerDeal } from "./lib/tiers";
 import { checksAtLock } from "./lib/risk";
 import type { MutationCtx } from "./_generated/server";
 import { rateLimit } from "./lib/rateLimit";
 
 const addressArgs = {
+  /** Ignored since money model v3 (payouts go to in-app balances); kept for older clients. */
   myAddress: v.optional(v.string()),
   myMemo: v.optional(v.string()),
   /** Crypto swap only: where the buyer receives the seller's coin. */
@@ -51,16 +51,10 @@ export const counter = mutation({
     assertMyTurn(p, latest.proposedBy);
     const terms = normalizeTerms(a.terms);
     if (diffTerms(latest.snapshot, terms).length === 0) fail("INVALID", "Change at least one term, or accept the current ones.");
-    const { asset, fees } = await checkTerms(ctx, terms);
+    const { fees } = await checkTerms(ctx, terms);
     await assertWithinPerDeal(ctx, p.user, terms.priceUsdCents);
     const message = a.message?.trim().slice(0, TX_LIMITS.message.max) || undefined;
 
-    // Re-check the proposer's own address against the (possibly new) asset.
-    const myAddr = a.myAddress ?? (p.role === "seller" ? p.tx.sellerPayoutAddress : p.tx.buyerRefundAddress);
-    const myMemo = a.myMemo ?? (p.role === "seller" ? p.tx.sellerPayoutMemo : p.tx.buyerRefundMemo);
-    // Required so the other side can accept this counter straight away.
-    if (!myAddr) fail("INVALID_ADDRESS", p.role === "seller" ? "Enter the wallet you'll be paid to." : "Enter the wallet for refunds.");
-    const addr = addressPatch(p.role, asset, myAddr, myMemo);
 
     const now = Date.now();
     await ctx.db.patch(latest._id, { status: "superseded" });
@@ -71,7 +65,6 @@ export const counter = mutation({
       patch: {
         ...terms,
         ...swapPatch(p, terms.swapDetails, a.swapReceivingAddress),
-        ...addr,
         feeUsdCents: fees.feeUsdCents,
         buyerFeeUsdCents: fees.buyerFeeUsdCents,
         sellerFeeUsdCents: fees.sellerFeeUsdCents,
@@ -106,22 +99,6 @@ export const accept = mutation({
     const terms = snapshotOf(p.tx);
     const { asset } = await checkTerms(ctx, terms);
 
-    const myAddr = a.myAddress ?? (p.role === "seller" ? p.tx.sellerPayoutAddress : p.tx.buyerRefundAddress);
-    const myMemo = a.myMemo ?? (p.role === "seller" ? p.tx.sellerPayoutMemo : p.tx.buyerRefundMemo);
-    if (!myAddr) fail("INVALID_ADDRESS", p.role === "seller" ? "Enter the wallet you'll be paid to." : "Enter the wallet for refunds.");
-    const mine = addressPatch(p.role, asset, myAddr, myMemo);
-
-    // The other party's address must be valid for the agreed asset too.
-    const otherRole = p.role === "seller" ? "buyer" : "seller";
-    const otherAddr = otherRole === "seller" ? p.tx.sellerPayoutAddress : p.tx.buyerRefundAddress;
-    const otherMemo = otherRole === "seller" ? p.tx.sellerPayoutMemo : p.tx.buyerRefundMemo;
-    if (!otherAddr) fail("OTHER_ADDRESS_MISSING", "The other party still needs to add their wallet. Ask them to counter with their address.");
-    try {
-      addressPatch(otherRole, asset, otherAddr, otherMemo);
-    } catch {
-      fail("OTHER_ADDRESS_INVALID", `The other party's wallet isn't valid for ${asset.symbol} on ${asset.network}. Ask them to update it.`);
-    }
-
     const swap = swapPatch(p, terms.swapDetails, a.swapReceivingAddress);
     if (terms.category === "crypto_swap" && !(swap.swapDetails?.buyerReceivingAddress && swap.swapDetails.buyerReceivingAddress.length >= 10)) {
       fail("INVALID_ADDRESS", p.role === "buyer" ? "Enter the wallet where you'll receive the seller's crypto." : "The buyer still needs to add their receiving wallet.");
@@ -135,7 +112,6 @@ export const accept = mutation({
     const locked = await applyTransition(ctx, p.tx, "accept_terms", { actor: p.role, userId: p.user._id }, {
       patch: {
         lockedAt: now,
-        ...mine,
         ...swap,
         receivingAddress: asset.receivingAddress,
         receivingMemo: asset.receivingMemo,

@@ -4,6 +4,7 @@
  * Safe to re-run: existing rows (by key/slug) are left alone.
  */
 import { v } from "convex/values";
+import { activeTiers } from "./lib/fees";
 import { internalMutation } from "./_generated/server";
 import { createAdminInviteImpl } from "./authCore";
 import type { MutationCtx } from "./_generated/server";
@@ -19,12 +20,8 @@ const ASSETS = [
   { key: "ETH", symbol: "ETH", name: "Ether", network: "Ethereum", decimals: 18, coingeckoId: "ethereum", addressRegex: "^0x[a-fA-F0-9]{40}$", explorerTxUrl: "https://etherscan.io/tx/{hash}", explorerAddressUrl: "https://etherscan.io/address/{address}" },
 ];
 
-/** Placeholder fee tiers until §15 is decided (pctBps: 100 = 1%). */
-const FEE_TIERS = [
-  { fromUsdCents: 0, toUsdCents: 500_000, pctBps: 325, minFeeUsdCents: 1_000 },
-  { fromUsdCents: 500_000, toUsdCents: 5_000_000, pctBps: 250, minFeeUsdCents: 1_000 },
-  { fromUsdCents: 5_000_000, toUsdCents: undefined, pctBps: 150, minFeeUsdCents: 1_000 },
-];
+/** Flat 5% on every deal, split equally between buyer and seller (money model v3; pctBps: 100 = 1%). */
+const FEE_TIERS = [{ fromUsdCents: 0, toUsdCents: undefined, pctBps: 500, minFeeUsdCents: 0 }];
 
 const FAQ: [string, string, string][] = [
   ["what-is-escrow", "What is escrow?", "Escrow means a neutral party holds the payment until both sides have done what they agreed. On EscrowShield, the buyer pays us in crypto, the seller delivers, and our team releases the payment once the buyer accepts."],
@@ -36,7 +33,6 @@ const FAQ: [string, string, string][] = [
   ["wrong-coin", "What if I send the wrong coin or network?", "Payments in the wrong coin or on the wrong network aren't credited automatically and may be lost. Contact support immediately with your transaction hash."],
   ["too-much-too-little", "What if I send too much or too little?", "If you send too little, you'll be asked to top up the difference. If you send more than required, the extra is refunded to you when the deal settles."],
   ["cancel", "Can I cancel a transaction?", "Either side can cancel before payment. After payment, cancelling needs both sides to agree, and the refund is approved by our team."],
-  ["who-pays-fee", "Who pays the fee?", "You decide when you set up the deal: the buyer, the seller, or half each."],
   ["network-fees", "What are network fees?", "Blockchains charge a small fee to move crypto. Payout network fees are deducted from the amount sent."],
   ["identity", "Do I need to verify my identity?", "Yes. To keep the platform safe, every user completes a one-time identity check (government ID and proof of address) reviewed by our team before trading."],
   ["prohibited", "What can't I sell on EscrowShield?", "EscrowShield is for digital products only: domains and websites, digital goods, online businesses and peer-to-peer crypto swaps. Anything illegal, stolen or hacked is prohibited."],
@@ -145,3 +141,98 @@ async function upsertContent(
   });
   return 1;
 }
+
+/**
+ * One-off for existing deployments: publish the flat 5% schedule now, unless it's already in
+ * force. Deals keep the fee set when their terms were agreed.
+ *   npx convex run seed:flatFee
+ */
+/** Fees appear only in the Terms: unpublish fee explanations and drop "who pays the fee" wording. */
+async function hideFeeContent(ctx: MutationCtx, now: number) {
+  const item = (kind: "faq" | "help_article" | "help_category", slug: string) =>
+    ctx.db.query("contentItems").withIndex("by_kind_slug", (q) => q.eq("kind", kind).eq("slug", slug)).first();
+  for (const [kind, slug] of [["faq", "who-pays-fee"], ["help_article", "how-fees-work"]] as const) {
+    const row = await item(kind, slug);
+    if (row && row.status === "published") await ctx.db.patch(row._id, { status: "draft", updatedAt: now });
+  }
+  const cat = await item("help_category", "fees");
+  if (cat && cat.body === "What EscrowShield charges and who pays.") {
+    await ctx.db.patch(cat._id, { title: "Network fees", body: "Blockchain network fees on payments, payouts and refunds.", updatedAt: now });
+  }
+  const guide = await item("help_article", "how-a-deal-works");
+  const old = "the price in USD, the crypto used to pay and who pays the fee. The other side";
+  if (guide?.body.includes(old)) {
+    await ctx.db.patch(guide._id, { body: guide.body.replace(old, "the price in USD and the crypto used to pay. The other side"), updatedAt: now });
+  }
+}
+
+export const flatFee = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    await hideFeeContent(ctx, now);
+    const current = activeTiers(await ctx.db.query("feeTiers").collect(), now);
+    if (current.length === 1 && current[0]!.pctBps === 500 && current[0]!.minFeeUsdCents === 0) return { changed: false };
+    for (const t of FEE_TIERS) await ctx.db.insert("feeTiers", { ...t, effectiveFrom: now });
+    await ctx.db.insert("auditLog", {
+      actorType: "system",
+      action: "fees.publish",
+      entityType: "feeSchedule",
+      entityId: String(now),
+      before: current.map((t) => ({ fromUsdCents: t.fromUsdCents, pctBps: t.pctBps, minFeeUsdCents: t.minFeeUsdCents })),
+      after: { effectiveFrom: now, bands: FEE_TIERS },
+      reason: "Flat 5% fee split equally (owner decision, 2026-12-04)",
+      at: now,
+    });
+    return { changed: true };
+  },
+});
+
+/** Sentence rewrites for money model v3 (balances replace locked payout/refund addresses). */
+const BALANCE_COPY: [string, string][] = [
+  [
+    "5. **The seller is paid.** A member of our team reviews the deal and sends the payout to the wallet the seller locked in at the start.",
+    "5. **The seller is paid.** A member of our team reviews the deal and releases the payment to the seller's EscrowShield balance, ready to withdraw."
+  ],
+  [
+    "A member of our team checks the payment, the delivery record and the chat, then sends your payout. Releases are reviewed [REVIEW TIME].\n\nYou'll get an email and a notification with the **transaction hash** as soon as the payout is sent, so you can follow it on the blockchain.\n\n## Where does the payout go?\n\nTo the payout address you locked into this transaction when you accepted the terms. It can't be changed during the deal, which protects you if your account is ever compromised.",
+    "A member of our team checks the payment, the delivery record and the chat, then releases your payment to your **EscrowShield balance**. Releases are reviewed [REVIEW TIME].\n\n## Getting it to your wallet\n\nFrom your **Balance** page, request a withdrawal to one of your saved wallets. Our team checks each withdrawal and sends it; you'll get an email with the **transaction hash** so you can follow it on the blockchain. The network fee is deducted from the amount sent."
+  ],
+  [
+    "Refunds go to the refund address you locked in when you accepted the terms. Network fees for sending the refund are deducted from the amount sent.",
+    "Refunds go to your **EscrowShield balance**. From there you can withdraw them to one of your saved wallets; the network fee is deducted from the amount sent."
+  ],
+  [
+    "- Payouts and refunds also go out on the deal's network, so your payout or refund address must be on it too.",
+    "- Withdrawals go out on your balance's network, so the wallet you withdraw to must be on that network too."
+  ],
+  [
+    "In **Payout wallets** you can save addresses for each coin and network with a label like \"Ledger – USDT TRC20\". When you accept a deal's terms, pick a saved wallet instead of pasting an address.",
+    "In **Payout wallets** you can save addresses for each coin and network with a label like \"Ledger – USDT TRC20\". When you withdraw your balance, you choose one of them."
+  ],
+  [
+    "- Removing a saved wallet doesn't affect transactions where it's already locked in.",
+    "- Removing a saved wallet doesn't affect a withdrawal that's already been requested to it."
+  ]
+];
+
+/**
+ * One-off for existing deployments: rewrite help articles that describe locked payout or refund
+ * addresses. Only exact old sentences are replaced, so admin edits are left alone.
+ *   npx convex run seed:balanceContent
+ */
+export const balanceContent = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    let changed = 0;
+    for (const row of await ctx.db.query("contentItems").collect()) {
+      let body = row.body;
+      for (const [from, to] of BALANCE_COPY) body = body.split(from).join(to);
+      if (body !== row.body) {
+        await ctx.db.patch(row._id, { body, updatedAt: Date.now() });
+        changed++;
+      }
+    }
+    return { changed };
+  },
+});

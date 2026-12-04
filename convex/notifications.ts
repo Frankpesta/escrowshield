@@ -161,8 +161,9 @@ export const dailyDigest = internalMutation({
     const rows = [
       { label: "Payments to confirm", value: String(await countStatus("payment_submitted")) },
       { label: "Deals waiting for release", value: String(await countStatus("accepted")) },
+      { label: "Withdrawals to approve", value: String((await ctx.db.query("withdrawals").withIndex("by_status", (q) => q.eq("status", "requested")).take(1000)).length) },
       {
-        label: "Settlements to mark paid",
+        label: "Settlements to credit",
         value: String((await ctx.db.query("settlements").withIndex("by_status", (q) => q.eq("status", "pending")).take(1000)).length),
       },
       { label: "KYC reviews", value: String((await ctx.db.query("kycSubmissions").withIndex("by_status", (q) => q.eq("status", "pending")).take(1000)).length) },

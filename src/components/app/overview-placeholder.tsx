@@ -8,9 +8,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 
 const STEPS = [
-  { icon: FileSignature, title: "Agree the terms", body: "Set the item, price in USD, the crypto you'll use and who pays the fee. Invite the other side by email." },
+  { icon: FileSignature, title: "Agree the terms", body: "Set the item, the price in USD and the crypto you'll use. Invite the other side by email." },
   { icon: HandCoins, title: "Buyer pays EscrowShield", body: "The buyer pays the live crypto amount. Our team confirms it before the seller is told to deliver." },
-  { icon: PackageCheck, title: "Deliver, accept, get paid", body: "The seller delivers. Once the buyer accepts, our team sends the payout to the seller's locked wallet." },
+  { icon: PackageCheck, title: "Deliver, accept, get paid", body: "The seller delivers. Once the buyer accepts, our team releases the payment to the seller's EscrowShield balance, ready to withdraw." },
 ];
 
 /** Overview empty state (§5 screen 1). Live KPIs and action cards arrive in Milestone 4. */

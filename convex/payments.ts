@@ -32,8 +32,6 @@ export const info = query({
       role: p.role,
       asset: { key: asset.key, symbol: asset.symbol, name: asset.name, network: asset.network, decimals: asset.decimals, memoRequired: asset.memoRequired, explorerTxUrl: asset.explorerTxUrl },
       buyerPaysUsdCents,
-      priceUsdCents: tx.priceUsdCents,
-      buyerFeeUsdCents: tx.buyerFeeUsdCents,
       receivingAddress: p.role === "buyer" ? (tx.receivingAddress ?? null) : null,
       receivingMemo: p.role === "buyer" ? (tx.receivingMemo ?? null) : null,
       isTestAddress: tx.receivingAddress === PLACEHOLDER_ADDRESS,

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { SavedWalletPicker } from "@/components/app/wallets/saved-wallet-picker";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
@@ -18,12 +17,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FormError } from "@/components/auth/form-bits";
 import { errorMessage } from "@/lib/convex-error";
 import { formatUsdCents, networkShort } from "@/lib/format";
-import { FEE_PAYER_LABEL } from "@/lib/tx-format";
 import { cn } from "@/lib/utils";
 import { CopyButton } from "./bits";
 
 type Role = "buyer" | "seller";
-type FeePayer = "buyer" | "seller" | "split";
 type Form = {
   role: Role;
   title: string;
@@ -31,15 +28,12 @@ type Form = {
   description: string;
   price: string; // USD as typed
   assetKey: string;
-  feePayer: FeePayer;
   deliveryWindowDays: number;
   swapSymbol: string;
   swapNetwork: string;
   swapAmount: string;
   counterparty: string;
   message: string;
-  myAddress: string;
-  myMemo: string;
   swapReceivingAddress: string;
 };
 
@@ -50,20 +44,30 @@ const EMPTY: Form = {
   description: "",
   price: "",
   assetKey: "",
-  feePayer: "buyer",
   deliveryWindowDays: 7,
   swapSymbol: "",
   swapNetwork: "",
   swapAmount: "",
   counterparty: "",
   message: "",
-  myAddress: "",
-  myMemo: "",
   swapReceivingAddress: "",
 };
 
-const STEPS = ["Your role", "The item", "Price & payment", "Delivery & wallet", "Invite & review"] as const;
+const STEPS = ["Your role", "The item", "Price & payment", "Delivery", "Invite & review"] as const;
 const CATEGORY_ICONS: Record<Category, typeof Globe> = { domains: Globe, digital_goods: Package, online_business: Briefcase, crypto_swap: ArrowLeftRight };
+
+/** New deal pre-filled from the "start a deal" card (?role=&price=&asset=&category=). */
+function fromParams(params: URLSearchParams): Form {
+  const cat = params.get("category");
+  const price = Number(params.get("price"));
+  return {
+    ...EMPTY,
+    role: params.get("role") === "buyer" ? "buyer" : "seller",
+    category: cat && cat in CATEGORY_ICONS ? (cat as Category) : EMPTY.category,
+    price: Number.isFinite(price) && price > 0 ? String(price) : "",
+    assetKey: params.get("asset")?.slice(0, 30) ?? "",
+  };
+}
 
 function toCents(price: string): number {
   const n = Number(price.replace(/[,$\s]/g, ""));
@@ -87,18 +91,15 @@ export function NewTransactionWizard() {
         description: existing.terms.description,
         price: existing.terms.priceUsdCents ? String(existing.terms.priceUsdCents / 100) : "",
         assetKey: existing.terms.assetKey,
-        feePayer: existing.terms.feePayer,
         deliveryWindowDays: existing.terms.deliveryWindowDays,
         swapSymbol: existing.terms.swapDetails?.assetSymbol ?? "",
         swapNetwork: existing.terms.swapDetails?.network ?? "",
         swapAmount: existing.terms.swapDetails?.amount ?? "",
         counterparty: existing.draft?.counterparty ?? "",
         message: existing.draft?.message ?? "",
-        myAddress: existing.myAddress ?? "",
-        myMemo: existing.myMemo ?? "",
         swapReceivingAddress: existing.swapReceivingAddress ?? "",
       }
-    : { ...EMPTY, role: params.get("role") === "buyer" ? "buyer" : "seller" };
+    : fromParams(params);
   return <Wizard key={draftParam ?? "new"} initial={initial} draftId={draftParam} />;
 }
 
@@ -117,7 +118,11 @@ function Wizard({ initial, draftId: initialDraftId }: { initial: Form; draftId: 
   const assets = useQuery(api.assets.listEnabled);
   const asset = assets?.find((a) => a.key === form.assetKey);
   const cents = toCents(form.price);
-  const fee = useQuery(api.fees.quote, cents > 0 ? { priceUsdCents: cents, assetKey: form.assetKey || undefined, feePayer: form.feePayer } : "skip");
+  // The asset's deal-size range (the server checks it again on send).
+  const rangeError =
+    asset && cents > 0 && (cents < asset.minUsdCents || cents > asset.maxUsdCents)
+      ? `With ${asset.symbol} on ${networkShort(asset.network)}, the price must be between ${formatUsdCents(asset.minUsdCents)} and ${formatUsdCents(asset.maxUsdCents)}.`
+      : null;
 
   const set = <K extends keyof Form>(k: K, val: Form[K]) => setForm((f) => ({ ...f, [k]: val }));
 
@@ -131,13 +136,10 @@ function Wizard({ initial, draftId: initialDraftId }: { initial: Form; draftId: 
       description: form.description,
       priceUsdCents: cents || undefined,
       assetKey: form.assetKey || undefined,
-      feePayer: form.feePayer,
       deliveryWindowDays: form.deliveryWindowDays,
       swapDetails: swap,
       counterparty: form.counterparty,
       message: form.message,
-      myAddress: form.myAddress || undefined,
-      myMemo: form.myMemo || undefined,
       swapReceivingAddress: form.swapReceivingAddress || undefined,
     };
   }
@@ -186,10 +188,6 @@ function Wizard({ initial, draftId: initialDraftId }: { initial: Form; draftId: 
     }
     if (s === 3) {
       if (form.deliveryWindowDays < 1 || form.deliveryWindowDays > 60) return "The delivery window must be 1–60 days.";
-      if (!form.myAddress.trim()) return form.role === "seller" ? "Enter the wallet you'll be paid to." : "Enter your refund wallet.";
-      if (asset && !new RegExp(asset.addressRegex).test(form.myAddress.trim())) {
-        return `That isn't a valid ${asset.symbol} address on ${asset.network}.`;
-      }
       if (form.role === "buyer" && form.category === "crypto_swap" && form.swapReceivingAddress.trim().length < 10) {
         return `Enter the wallet where you'll receive the ${form.swapSymbol || "coin"}.`;
       }
@@ -369,23 +367,7 @@ function Wizard({ initial, draftId: initialDraftId }: { initial: Form; draftId: 
                   </div>
                 )}
               </fieldset>
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-medium">Who pays the escrow fee?</legend>
-                <div className="inline-flex rounded-lg border p-1">
-                  {(Object.keys(FEE_PAYER_LABEL) as FeePayer[]).map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => set("feePayer", p)}
-                      aria-pressed={form.feePayer === p}
-                      className={cn("rounded-md px-3 py-1.5 text-sm", form.feePayer === p ? "bg-navy-900 text-white" : "text-muted-foreground hover:text-navy-900")}
-                    >
-                      {FEE_PAYER_LABEL[p]}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
-              {fee && !fee.ok && <p className="text-sm text-destructive">{fee.error}</p>}
+              {rangeError && <p className="text-sm text-destructive">{rangeError}</p>}
             </>
           )}
 
@@ -406,25 +388,11 @@ function Wizard({ initial, draftId: initialDraftId }: { initial: Form; draftId: 
                   <span className="text-sm text-muted-foreground">days after the payment is confirmed</span>
                 </div>
               </div>
-              <div className="rounded-xl border bg-surface p-4">
-                <p className="text-sm font-medium text-navy-900">{form.role === "seller" ? "Where should we pay you?" : "Where should refunds go?"}</p>
-                <p className="text-xs text-muted-foreground">
-                  {form.role === "seller"
-                    ? `Your ${asset?.symbol ?? "crypto"} wallet on ${asset?.network ?? "the chosen network"}. It locks into the deal once both sides agree.`
-                    : `Your own ${asset?.symbol ?? "crypto"} wallet on ${asset?.network ?? "the chosen network"}, used only if the deal is refunded. Not an exchange deposit address.`}
-                </p>
-                <div className="mt-3">
-                  <SavedWalletPicker
-                    assetKey={form.assetKey || undefined}
-                    value={form.myAddress}
-                    onPick={(addr, memo) => setForm((f) => ({ ...f, myAddress: addr, myMemo: memo }))}
-                  />
-                </div>
-                <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]">
-                  <TextField id="myAddress" label="Wallet address" value={form.myAddress} onChange={(v) => set("myAddress", v.trim())} mono />
-                  <TextField id="myMemo" label={asset?.memoRequired ? "Memo / tag" : "Memo / tag (optional)"} value={form.myMemo} onChange={(v) => set("myMemo", v)} mono />
-                </div>
-              </div>
+              <p className="rounded-xl border bg-surface p-4 text-sm text-muted-foreground">
+                {form.role === "seller"
+                  ? "When the deal completes, your payment goes to your EscrowShield balance. You can withdraw it to your own wallet at any time."
+                  : "If the deal is refunded, the money goes back to your EscrowShield balance, ready to withdraw."}
+              </p>
               {form.role === "buyer" && form.category === "crypto_swap" && (
                 <div className="rounded-xl border bg-surface p-4">
                   <TextField
@@ -481,7 +449,7 @@ function Wizard({ initial, draftId: initialDraftId }: { initial: Form; draftId: 
         </div>
       </section>
 
-      <SummaryPanel form={form} cents={cents} asset={asset} fee={fee && fee.ok ? fee : null} />
+      <SummaryPanel form={form} cents={cents} asset={asset} />
     </div>
   );
 }
@@ -511,9 +479,7 @@ function TextField({
   );
 }
 
-type FeeOk = { feeUsdCents: number; pctBps: number; buyerPaysUsdCents: number; sellerReceivesUsdCents: number; estimate: null | { buyerPays: string; sellerReceives: string } };
-
-function SummaryPanel({ form, cents, asset, fee }: { form: Form; cents: number; asset?: { symbol: string; network: string }; fee: FeeOk | null }) {
+function SummaryPanel({ form, cents, asset }: { form: Form; cents: number; asset?: { symbol: string; network: string } }) {
   const rows = useMemo(
     () => [
       ["You are", form.role === "seller" ? "Selling" : "Buying"],
@@ -521,10 +487,9 @@ function SummaryPanel({ form, cents, asset, fee }: { form: Form; cents: number; 
       ["Category", CATEGORY_LABELS[form.category]],
       ["Price", cents ? formatUsdCents(cents) : "—"],
       ["Paid in", asset ? `${asset.symbol} · ${networkShort(asset.network)}` : "—"],
-      ["Escrow fee", fee ? `${formatUsdCents(fee.feeUsdCents)} · ${FEE_PAYER_LABEL[form.feePayer]}` : "—"],
       ["Delivery", `${form.deliveryWindowDays} days`],
     ],
-    [form, cents, asset, fee],
+    [form, cents, asset],
   );
   return (
     <aside className="h-fit rounded-2xl border bg-white p-6 xl:sticky xl:top-22">
@@ -537,24 +502,6 @@ function SummaryPanel({ form, cents, asset, fee }: { form: Form; cents: number; 
           </div>
         ))}
       </dl>
-      {fee && (
-        <div className="mt-5 space-y-2 rounded-xl bg-surface p-4 text-sm">
-          <div className="flex justify-between">
-            <span>Buyer pays</span>
-            <span className="font-semibold">{formatUsdCents(fee.buyerPaysUsdCents)}</span>
-          </div>
-          {fee.estimate && asset && (
-            <p className="text-right font-mono text-xs text-muted-foreground">
-              ≈ {fee.estimate.buyerPays} {asset.symbol}
-            </p>
-          )}
-          <div className="flex justify-between">
-            <span>Seller receives</span>
-            <span className="font-semibold">{formatUsdCents(fee.sellerReceivesUsdCents)}</span>
-          </div>
-          <p className="pt-1 text-xs text-muted-foreground">≈ estimates only. The crypto amount is fixed by a 15-minute quote when the buyer pays.</p>
-        </div>
-      )}
     </aside>
   );
 }

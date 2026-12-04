@@ -87,10 +87,11 @@ describe("fee schedules", () => {
     const s = await admin.client.query(api.adminPlatform.feeSchedules, {});
     expect(s.current?.bands.map((b) => b.pctBps)).toEqual([500, 200]);
     expect(s.upcoming.map((u) => u.effectiveFrom)).toEqual([later]);
-    // $1,500 now falls in the 2% band; the deal sent earlier kept 3.25%.
-    const q = await seller.client.query(api.fees.quote, { priceUsdCents: 150_000, feePayer: "buyer" });
-    expect(q.ok && q.feeUsdCents).toBe(3_000);
-    expect((await t.run((ctx) => ctx.db.get(oldDeal)))!.feeUsdCents).toBe(4_875);
+    // $1,500 now falls in the 2% band; the deal sent earlier kept 5%. Both split 50/50.
+    const newDeal = await seller.client.mutation(api.transactions.saveDraft, { ...baseDraft, counterparty: "new@example.com" });
+    await seller.client.mutation(api.transactions.send, { id: newDeal });
+    expect((await t.run((ctx) => ctx.db.get(newDeal)))!).toMatchObject({ feeUsdCents: 3_000, buyerFeeUsdCents: 1_500, sellerFeeUsdCents: 1_500, feePayer: "split" });
+    expect((await t.run((ctx) => ctx.db.get(oldDeal)))!.feeUsdCents).toBe(7_500);
 
     await admin.client.mutation(api.adminPlatform.cancelScheduledFees, { effectiveFrom: later, reason: R });
     expect((await admin.client.query(api.adminPlatform.feeSchedules, {})).upcoming).toHaveLength(0);
@@ -180,7 +181,7 @@ describe("reports", () => {
   it("counts funded volume and fees by month", async () => {
     const t = setup();
     const { admin, id, buyer, seller } = await reportedPayment(t);
-    await admin.client.mutation(api.adminPayments.confirm, { txId: id, amount: "1548.75" });
+    await admin.client.mutation(api.adminPayments.confirm, { txId: id, amount: "1537.5" });
     const r = await admin.client.query(api.adminReports.monthly, { tzOffsetMinutes: 0 });
     const dec = r.months[r.months.length - 1];
     expect(dec).toMatchObject({ dealsStarted: 1, dealsFunded: 1, fundedUsdCents: 150_000 });
@@ -196,20 +197,17 @@ describe("receipts", () => {
     const t = setup();
     const w = await reportedPayment(t);
     expect(await w.buyer.client.query(api.receipts.forTx, { txId: w.id })).toBeNull();
-    await w.admin.client.mutation(api.adminPayments.confirm, { txId: w.id, amount: "1548.75" });
+    await w.admin.client.mutation(api.adminPayments.confirm, { txId: w.id, amount: "1537.5" });
     await w.seller.client.mutation(api.deliveries.markDelivered, { txId: w.id, method: "domain_push", notes: "Pushed to your registrar account.", attachmentIds: [] });
     await w.buyer.client.mutation(api.deliveries.accept, { txId: w.id });
     await w.admin.client.mutation(api.adminSettlements.prepare, { txId: w.id, kind: "release", reason: R });
-    const pending = await t.run(async (ctx) => (await ctx.db.query("settlements").first())!);
-    await w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: pending._id, txHash: "b".repeat(64) });
+    await w.admin.client.mutation(api.adminSettlements.credit, { txId: w.id });
 
     const seller = (await w.seller.client.query(api.receipts.forTx, { txId: w.id }))!;
-    expect(seller).toMatchObject({ status: "completed", viewerRole: "seller", amountReceived: "1548.75" });
-    expect(seller.settlements[0]).toMatchObject({ to: "seller", txHash: "b".repeat(64) });
-    expect(seller.settlements[0].destination).toBeTruthy();
-    // The buyer sees the payout but not the seller's address.
+    expect(seller).toMatchObject({ status: "completed", viewerRole: "seller", amountReceived: "1537.5" });
+    expect(seller.settlements[0]).toMatchObject({ to: "seller", toBalance: true, txHash: null, amount: "1462.5" });
     const buyer = (await w.buyer.client.query(api.receipts.forTx, { txId: w.id }))!;
-    expect(buyer.settlements[0].destination).toBeNull();
+    expect(buyer.settlements[0]).toMatchObject({ to: "seller", destination: null });
     const eve = await makeUser(t, { username: "eve", kycStatus: "approved" });
     await expectCode(eve.client.query(api.receipts.forTx, { txId: w.id }), "NOT_FOUND");
   });

@@ -18,9 +18,11 @@ export type SettlementRow = {
   label?: string;
   status: "pending" | "paid" | "cancelled";
   amount: string;
-  destination: string;
+  /** Legacy rows (before balances) were sent on-chain. */
+  destination: string | null;
   destinationMemo: string | null;
   destinationUrl: string | null;
+  recipientId: string | null;
   txHash: string | null;
   txUrl: string | null;
   networkFee: string | null;
@@ -28,11 +30,11 @@ export type SettlementRow = {
 };
 
 const KIND_LABEL: Record<string, string> = {
-  release: "Payout to seller",
-  refund: "Refund to buyer",
-  split_release: "Split: seller share",
-  split_refund: "Split: buyer share",
-  overpay_refund: "Overpayment refund to buyer",
+  release: "Seller's balance",
+  refund: "Buyer's balance (refund)",
+  split_release: "Split: seller's balance",
+  split_refund: "Split: buyer's balance",
+  overpay_refund: "Buyer's balance (overpayment)",
 };
 
 const DECISION = {
@@ -42,8 +44,9 @@ const DECISION = {
 } as const;
 
 /**
- * Decide (prepare) and pay (mark paid) a deal's settlement. Amounts and destinations come
- * from the server: the admin never types an address.
+ * Decide (prepare) and credit a deal's settlement. Amounts come from the server; crediting
+ * puts them in the parties' in-app balances (money model v3). Crypto leaves the company
+ * wallet only when a withdrawal is approved.
  */
 export function SettlePanel({
   txId,
@@ -64,7 +67,9 @@ export function SettlePanel({
 }) {
   const prepare = useMutation(api.adminSettlements.prepare);
   const cancel = useMutation(api.adminSettlements.cancelPrepared);
+  const credit = useMutation(api.adminSettlements.credit);
   const open = settlements.filter((s) => s.status !== "cancelled");
+  const pending = open.filter((s) => s.status === "pending");
 
   if (open.length) {
     return (
@@ -72,7 +77,22 @@ export function SettlePanel({
         {open.map((s) => (
           <SettlementLine key={s.id} s={s} symbol={symbol} network={network} />
         ))}
-        {canCancel && (
+        {pending.length > 0 && (
+          <FormDialog
+            trigger={
+              <Button size="sm" className="bg-emerald-600 text-white hover:bg-emerald-700">
+                <CheckCircle2 className="size-4" /> Credit balances
+              </Button>
+            }
+            title="Credit these amounts and settle the deal?"
+            description="Each amount goes into that party's EscrowShield balance at once and the deal closes. They can then request a withdrawal, which you approve separately."
+            fields={[]}
+            submitLabel="Credit balances"
+            success="Credited. The deal is settled."
+            onSubmit={() => credit({ txId })}
+          />
+        )}
+        {canCancel && pending.length > 0 && (
           <FormDialog
             trigger={
               <Button variant="ghost" size="sm" className="text-muted-foreground">
@@ -80,7 +100,7 @@ export function SettlePanel({
               </Button>
             }
             title="Cancel the prepared settlement?"
-            description="Nothing has been paid yet. The deal returns to the queue so you can decide again."
+            description="Nothing has been credited yet. The deal returns to the queue so you can decide again."
             tone="danger"
             fields={[{ name: "reason", label: "Reason", kind: "textarea" }]}
             submitLabel="Cancel decision"
@@ -131,8 +151,8 @@ export function SettlePanel({
               title={d.label}
               description={
                 k === "split"
-                  ? "The platform fee is taken first; the rest is split by the seller's share. Each side is paid to their locked wallet."
-                  : "This prepares the transfer with the amount and locked destination. You then send it from the company wallet and record the hash."
+                  ? "The platform fee is taken first; the rest is split by the seller's share. Each side's share goes to their EscrowShield balance."
+                  : "This prepares the amounts. You then credit them to the parties' EscrowShield balances in a second step."
               }
               fields={[
                 ...(k === "split"
@@ -141,7 +161,7 @@ export function SettlePanel({
                 { name: "reason", label: "Reason (shown in the audit log)", kind: "textarea" as const, placeholder: k === "release" ? "Buyer accepted the delivery." : "" },
               ]}
               submitLabel="Prepare settlement"
-              success="Settlement prepared. Send it, then mark it paid."
+              success="Settlement prepared. Check it, then credit the balances."
               onSubmit={(v) => prepare({ txId, kind: k, reason: v.reason!, sellerPercent: k === "split" ? Number(v.pct) : undefined })}
             />
           );
@@ -161,60 +181,37 @@ function Line({ k, v }: { k: string; v: React.ReactNode }) {
 }
 
 function SettlementLine({ s, symbol, network }: { s: SettlementRow; symbol: string; network: string }) {
-  const markPaid = useMutation(api.adminSettlements.markPaid);
-  const paid = s.status === "paid";
+  const done = s.status === "paid";
+  const onChain = !!s.txHash;
   return (
-    <div className={cn("rounded-lg border p-3", paid ? "border-emerald-200 bg-emerald-50/50" : "border-amber-200 bg-amber-50/40")}>
+    <div className={cn("rounded-lg border p-3 text-sm", done ? "border-emerald-200 bg-emerald-50/50" : "bg-white")}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-semibold text-navy-900">{s.label ?? KIND_LABEL[s.kind] ?? s.kind}</span>
-          {paid ? <Tag tone="success">Paid</Tag> : <Tag tone="warning">To send</Tag>}
-        </div>
-        <Amount value={s.amount} symbol={symbol} className="text-base font-semibold" />
+        <span className="font-medium text-navy-900">{s.label ?? KIND_LABEL[s.kind] ?? s.kind}</span>
+        <span className="flex items-center gap-2">
+          <Amount value={s.amount} symbol={symbol} className="font-semibold" />
+          <Tag tone={done ? "success" : "warning"}>{done ? (onChain ? "Sent" : "Credited") : "Prepared"}</Tag>
+        </span>
       </div>
-      <div className="mt-2 space-y-1 text-sm">
-        <div className="flex flex-wrap items-center gap-x-2">
-          <span className="text-muted-foreground">To</span>
-          <MonoValue value={s.destination} full href={s.destinationUrl ?? undefined} />
-        </div>
-        {s.destinationMemo && (
-          <p>
-            <span className="text-muted-foreground">Memo</span> <span className="font-mono">{s.destinationMemo}</span>
-          </p>
-        )}
-        {paid && s.txHash && (
-          <div className="flex flex-wrap items-center gap-x-2">
-            <span className="text-muted-foreground">Hash</span>
-            <MonoValue value={s.txHash} href={s.txUrl ?? undefined} />
-            {s.txUrl && <ExternalLink className="size-3 text-muted-foreground" />}
-            {s.networkFee && <span className="text-xs text-muted-foreground">network fee {s.networkFee} {symbol}</span>}
+      {onChain && s.destination && (
+        <div className="mt-2 space-y-1 text-xs">
+          <div className="flex items-center gap-2">
+            <span className="text-muted-foreground">Sent on {network} to</span>
+            <MonoValue value={s.destination} href={s.destinationUrl ?? undefined} />
           </div>
-        )}
-      </div>
-      {!paid && (
-        <div className="mt-3">
-          <FormDialog
-            trigger={
-              <Button size="sm" className="bg-emerald-600 text-white hover:bg-emerald-700">
-                <CheckCircle2 className="size-4" /> Mark paid
-              </Button>
-            }
-            title="Mark this transfer as sent"
-            description={
-              <>
-                Only after you&apos;ve sent <strong>{s.amount} {symbol}</strong> on {network} to the address above. Each settlement can be marked paid once.
-              </>
-            }
-            fields={[
-              { name: "hash", label: "Transaction hash", mono: true, placeholder: "The hash of your transfer" },
-              { name: "fee", label: `Network fee (${symbol})`, optional: true, inputMode: "decimal", mono: true, hint: "For the records only. It isn't deducted from the amount." },
-            ]}
-            submitLabel="Mark paid"
-            success="Marked paid"
-            onSubmit={(v) => markPaid({ settlementId: s.id, txHash: v.hash!, networkFee: v.fee || undefined })}
-          />
+          {s.txHash && (
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground">Hash</span>
+              <MonoValue value={s.txHash} href={s.txUrl ?? undefined} />
+              {s.txUrl && (
+                <a href={s.txUrl} target="_blank" rel="noopener noreferrer" aria-label="Open in explorer" className="text-emerald-700">
+                  <ExternalLink className="size-3.5" />
+                </a>
+              )}
+            </div>
+          )}
         </div>
       )}
+      <p className="mt-1 text-xs text-muted-foreground">{s.reason}</p>
     </div>
   );
 }

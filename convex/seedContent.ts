@@ -12,7 +12,7 @@ export const HELP_CATEGORIES: { slug: string; title: string; body: string }[] = 
   { slug: "payouts-and-refunds", title: "Payouts and refunds", body: "When and how money leaves escrow." },
   { slug: "wallets-and-networks", title: "Wallets and networks", body: "Choosing the right coin and network, and saving wallets." },
   { slug: "account-and-security", title: "Account and security", body: "Passwords, sign-in protection and spotting fakes." },
-  { slug: "fees", title: "Fees", body: "What EscrowShield charges and who pays." },
+  { slug: "fees", title: "Network fees", body: "Blockchain network fees on payments, payouts and refunds." },
 ];
 
 type Article = { category: string; slug: string; title: string; seoDescription: string; body: string };
@@ -27,11 +27,11 @@ export const HELP_ARTICLES: Article[] = [
 
 ## The five steps
 
-1. **Agree the terms.** Either side creates the transaction: what's being sold, the price in USD, the crypto used to pay and who pays the fee. The other side accepts or proposes changes.
+1. **Agree the terms.** Either side creates the transaction: what's being sold, the price in USD and the crypto used to pay. The other side accepts or proposes changes.
 2. **The buyer pays EscrowShield.** The buyer sends the quoted crypto amount to the address shown on the transaction's payment page, then confirms with the transaction hash. Our team checks the payment on the blockchain.
 3. **The seller delivers.** Once the payment is confirmed, the seller hands over the product and adds proof on the transaction page.
 4. **The buyer accepts.** The buyer checks the delivery. If it's right, they accept. If not, they open a dispute and the funds stay locked.
-5. **The seller is paid.** A member of our team reviews the deal and sends the payout to the wallet the seller locked in at the start.
+5. **The seller is paid.** A member of our team reviews the deal and releases the payment to the seller's EscrowShield balance, ready to withdraw.
 
 Every payout and refund is sent by a person, never automatically.`,
   },
@@ -195,20 +195,18 @@ Both sides can add evidence and reply. Each side has 72 hours to respond to a re
     category: "payouts-and-refunds",
     slug: "when-will-i-be-paid",
     title: "When will I be paid?",
-    seoDescription: "How and when sellers receive payouts after a buyer accepts.",
-    body: `After the buyer accepts, the transaction joins our release queue. A member of our team checks the payment, the delivery record and the chat, then sends your payout. Releases are reviewed [REVIEW TIME].
+    seoDescription: "How sellers are paid after a buyer accepts, and how to withdraw.",
+    body: `After the buyer accepts, the transaction joins our release queue. A member of our team checks the payment, the delivery record and the chat, then releases your payment to your **EscrowShield balance**. Releases are reviewed [REVIEW TIME].
 
-You'll get an email and a notification with the **transaction hash** as soon as the payout is sent, so you can follow it on the blockchain.
+## Getting it to your wallet
 
-## Where does the payout go?
-
-To the payout address you locked into this transaction when you accepted the terms. It can't be changed during the deal, which protects you if your account is ever compromised.`,
+From your **Balance** page, request a withdrawal to one of your saved wallets. Our team checks each withdrawal and sends it; you'll get an email with the **transaction hash** so you can follow it on the blockchain. The network fee is deducted from the amount sent.`,
   },
   {
     category: "payouts-and-refunds",
     slug: "refunds",
     title: "Refunds",
-    seoDescription: "When buyers are refunded and where refunds are sent.",
+    seoDescription: "When buyers are refunded, and where refunds go.",
     body: `Buyers are refunded when:
 
 - the seller doesn't deliver within the delivery window and you cancel;
@@ -216,7 +214,7 @@ To the payout address you locked into this transaction when you accepted the ter
 - a dispute is decided in your favour (fully or as part of a split);
 - you paid more than the amount due (the extra is returned).
 
-Refunds go to the refund address you locked in when you accepted the terms. Network fees for sending the refund are deducted from the amount sent.`,
+Refunds go to your **EscrowShield balance**. From there you can withdraw them to one of your saved wallets; the network fee is deducted from the amount sent.`,
   },
   {
     category: "wallets-and-networks",
@@ -227,7 +225,7 @@ Refunds go to the refund address you locked in when you accepted the terms. Netw
 
 - Always send the exact coin on the exact network shown on your payment page.
 - Make sure your wallet or exchange withdraws on that network.
-- Payouts and refunds also go out on the deal's network, so your payout or refund address must be on it too.
+- Withdrawals go out on your balance's network, so the wallet you withdraw to must be on that network too.
 
 Coins sent on the wrong network may be lost and can't be credited automatically. If it happens, contact support straight away with the transaction hash.`,
   },
@@ -235,12 +233,12 @@ Coins sent on the wrong network may be lost and can't be credited automatically.
     category: "wallets-and-networks",
     slug: "payout-wallets",
     title: "Saving payout wallets",
-    seoDescription: "Save your wallet addresses once and pick them when you accept terms.",
-    body: `In **Payout wallets** you can save addresses for each coin and network with a label like "Ledger – USDT TRC20". When you accept a deal's terms, pick a saved wallet instead of pasting an address.
+    seoDescription: "Save your wallet addresses once and pick them when you withdraw your balance.",
+    body: `In **Payout wallets** you can save addresses for each coin and network with a label like "Ledger – USDT TRC20". When you withdraw your balance, you choose one of them.
 
 - Each address is checked against the network's address format when you save it.
 - Wallets are usable as soon as they're saved.
-- Removing a saved wallet doesn't affect transactions where it's already locked in.`,
+- Removing a saved wallet doesn't affect a withdrawal that's already been requested to it.`,
   },
   {
     category: "account-and-security",
@@ -267,21 +265,6 @@ After several wrong passwords your sign-in is locked for a while and we email yo
 - **Never trust screenshots** of "payment secured". Look at the transaction in your own dashboard.
 
 If someone asks you to pay outside your transaction page, it's a scam. [Report it to us](/contact).`,
-  },
-  {
-    category: "fees",
-    slug: "how-fees-work",
-    title: "How fees are calculated",
-    seoDescription: "EscrowShield's percentage fee, the minimum fee and who pays.",
-    body: `EscrowShield charges one percentage fee based on the deal's USD price, with a minimum fee per deal. The current rates are on the [Fees page](/fees), and the calculator shows the exact fee before you start.
-
-When you create a deal you choose who pays:
-
-- **The buyer** — added to what the buyer pays.
-- **The seller** — taken from what the seller receives.
-- **Half each.**
-
-The fee is fixed when both sides accept the terms. Rate changes never affect a deal that's already agreed.`,
   },
   {
     category: "fees",

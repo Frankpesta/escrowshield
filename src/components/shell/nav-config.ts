@@ -1,5 +1,6 @@
 import {
   ArrowLeftRight,
+  ArrowUpFromLine,
   BarChart3,
   Banknote,
   BadgeCheck,
@@ -9,6 +10,7 @@ import {
   Gauge,
   HelpCircle,
   LayoutDashboard,
+  Landmark,
   LifeBuoy,
   ListChecks,
   Percent,
@@ -29,6 +31,7 @@ export type NavItem = { href: string; label: string; icon: LucideIcon; badgeKey?
 export const APP_NAV: NavItem[] = [
   { href: "/app", label: "Overview", icon: LayoutDashboard },
   { href: "/app/transactions", label: "Transactions", icon: ArrowLeftRight, badgeKey: "needsAction" },
+  { href: "/app/balance", label: "Balance", icon: Landmark },
   { href: "/app/wallets", label: "Payout wallets", icon: Wallet },
   { href: "/app/disputes", label: "Disputes", icon: Scale },
   { href: "/app/notifications", label: "Notifications", icon: Bell, badgeKey: "unread" },
@@ -44,6 +47,7 @@ export const ADMIN_NAV: { group: string; items: NavItem[] }[] = [
       { href: "/admin", label: "Overview", icon: Gauge },
       { href: "/admin/payments", label: "Payment confirmations", icon: Receipt, badgeKey: "payments" },
       { href: "/admin/queue", label: "Release & refunds", icon: ListChecks, badgeKey: "queue" },
+      { href: "/admin/withdrawals", label: "Withdrawals", icon: ArrowUpFromLine, badgeKey: "withdrawals" },
       { href: "/admin/kyc", label: "KYC reviews", icon: BadgeCheck, badgeKey: "kyc" },
       { href: "/admin/disputes", label: "Disputes", icon: Scale, badgeKey: "disputes" },
       { href: "/admin/transactions", label: "Transactions", icon: ArrowLeftRight },

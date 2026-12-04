@@ -15,7 +15,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { FormError } from "@/components/auth/form-bits";
 import { errorMessage } from "@/lib/convex-error";
 import { networkShort } from "@/lib/format";
-import { FEE_PAYER_LABEL } from "@/lib/tx-format";
 import type { Detail } from "./tx-panels";
 
 type Open = { open: boolean; onOpenChange: (o: boolean) => void };
@@ -39,12 +38,11 @@ function useAction<A>(fn: (a: A) => Promise<unknown>, success: string, done: () 
   return { busy, error, run };
 }
 
-export function CounterDialog({ open, onOpenChange, d, address, memo, recv }: Open & { d: Detail; address: string; memo: string; recv: string }) {
+export function CounterDialog({ open, onOpenChange, d, recv }: Open & { d: Detail; recv: string }) {
   const counter = useMutation(api.terms.counter);
   const assets = useQuery(api.assets.listEnabled);
   const [price, setPrice] = useState(String(d.terms.priceUsdCents / 100));
   const [assetKey, setAssetKey] = useState(d.terms.assetKey);
-  const [feePayer, setFeePayer] = useState(d.terms.feePayer);
   const [days, setDays] = useState(d.terms.deliveryWindowDays);
   const [description, setDescription] = useState(d.terms.description);
   const [message, setMessage] = useState("");
@@ -76,16 +74,6 @@ export function CounterDialog({ open, onOpenChange, d, address, memo, recv }: Op
               ))}
             </select>
           </div>
-          <div className="space-y-1">
-            <Label htmlFor="c-fee">Escrow fee</Label>
-            <select id="c-fee" className="h-9 w-full rounded-md border bg-transparent px-2 text-sm" value={feePayer} onChange={(e) => setFeePayer(e.target.value as typeof feePayer)}>
-              {(Object.keys(FEE_PAYER_LABEL) as (keyof typeof FEE_PAYER_LABEL)[]).map((p) => (
-                <option key={p} value={p}>
-                  {FEE_PAYER_LABEL[p]}
-                </option>
-              ))}
-            </select>
-          </div>
         </div>
         <div className="space-y-1">
           <Label htmlFor="c-desc">Description</Label>
@@ -95,7 +83,6 @@ export function CounterDialog({ open, onOpenChange, d, address, memo, recv }: Op
           <Label htmlFor="c-msg">Message (optional)</Label>
           <Textarea id="c-msg" rows={2} maxLength={TX_LIMITS.message.max} value={message} onChange={(e) => setMessage(e.target.value)} />
         </div>
-        {assetKey !== d.terms.assetKey && <p className="text-xs text-amber-800">You changed the asset: make sure your wallet above is valid on the new network.</p>}
         <FormError message={error} />
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -106,10 +93,8 @@ export function CounterDialog({ open, onOpenChange, d, address, memo, recv }: Op
             onClick={() =>
               run({
                 txId: d.id as Id<"transactions">,
-                terms: { ...d.terms, priceUsdCents: cents, assetKey, feePayer, deliveryWindowDays: days, description },
+                terms: { ...d.terms, priceUsdCents: cents, assetKey, deliveryWindowDays: days, description },
                 message: message || undefined,
-                myAddress: address || undefined,
-                myMemo: memo || undefined,
                 swapReceivingAddress: recv || undefined,
               })
             }
@@ -255,7 +240,7 @@ export function RequestCancelDialog({ open, onOpenChange, txId }: Open & { txId:
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Cancel and get a refund?</DialogTitle>
-          <DialogDescription>The seller missed the delivery window. Our team will refund your payment to your locked refund wallet.</DialogDescription>
+          <DialogDescription>The seller missed the delivery window. Our team will refund your payment to your EscrowShield balance.</DialogDescription>
         </DialogHeader>
         <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (optional)" aria-label="Reason" />
         <FormError message={error} />

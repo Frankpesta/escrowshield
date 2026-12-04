@@ -45,7 +45,6 @@ export const preview = query({
         priceUsdCents: tx.priceUsdCents,
         asset: asset ? `${asset.symbol} · ${asset.network}` : tx.assetKey,
         yourRole: tx.creatorRole === "buyer" ? ("seller" as const) : ("buyer" as const),
-        feePayer: tx.feePayer,
         deliveryWindowDays: tx.deliveryWindowDays,
         expiresAt: tx.inviteExpiresAt ?? null,
         from: creator && { username: creator.username, memberSince: creator._creationTime, completedCount: creator.completedCount, ratingAvg: creator.ratingAvg, ratingCount: creator.ratingCount },

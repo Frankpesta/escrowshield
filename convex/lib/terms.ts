@@ -17,7 +17,8 @@ export const termsV = v.object({
   description: v.string(),
   priceUsdCents: v.number(),
   assetKey: v.string(),
-  feePayer: feePayerV,
+  /** Ignored: the fee is always split equally (money model v3). Kept optional for old clients. */
+  feePayer: v.optional(feePayerV),
   deliveryWindowDays: v.number(),
   swapDetails: v.optional(swapInputV),
 });
@@ -40,9 +41,13 @@ export function snapshotOf(tx: Doc<"transactions">): TermsInput {
   };
 }
 
-export function normalizeTerms(t: TermsInput): TermsInput {
+/** The fee is always split 50/50 between buyer and seller; nobody chooses who pays. */
+export const FEE_PAYER = "split" as const;
+
+export function normalizeTerms(t: TermsInput): TermsInput & { feePayer: typeof FEE_PAYER } {
   return {
     ...t,
+    feePayer: FEE_PAYER,
     title: t.title.trim().replace(/\s+/g, " "),
     description: t.description.trim(),
     swapDetails:
@@ -83,7 +88,7 @@ export async function checkTerms(ctx: QueryCtx, t: TermsInput): Promise<{ asset:
       `With ${asset.symbol} on ${asset.network}, the price must be between $${(asset.minUsdCents / 100).toLocaleString("en-US")} and $${(asset.maxUsdCents / 100).toLocaleString("en-US")}.`,
     );
   }
-  const fees = computeFees(activeTiers(await ctx.db.query("feeTiers").collect()), t.priceUsdCents, t.feePayer);
+  const fees = computeFees(activeTiers(await ctx.db.query("feeTiers").collect()), t.priceUsdCents, t.feePayer ?? FEE_PAYER);
   if (!fees) fail("INVALID", "No fee tier covers this price.");
   return { asset, fees };
 }
@@ -102,7 +107,6 @@ export function diffTerms(a: TermsInput, b: TermsInput): string[] {
   if (a.category !== b.category) out.push("category");
   if (a.priceUsdCents !== b.priceUsdCents) out.push(`price ${usd(a.priceUsdCents)} → ${usd(b.priceUsdCents)}`);
   if (a.assetKey !== b.assetKey) out.push(`payment asset ${a.assetKey} → ${b.assetKey}`);
-  if (a.feePayer !== b.feePayer) out.push(`fee paid by ${a.feePayer} → ${b.feePayer}`);
   if (a.deliveryWindowDays !== b.deliveryWindowDays) out.push(`delivery window ${a.deliveryWindowDays} → ${b.deliveryWindowDays} days`);
   if (JSON.stringify(a.swapDetails ?? null) !== JSON.stringify(b.swapDetails ?? null)) out.push("swap details");
   return out;

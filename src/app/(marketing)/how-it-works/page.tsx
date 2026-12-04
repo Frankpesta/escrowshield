@@ -16,8 +16,8 @@ export const metadata: Metadata = {
 const SIDES = [
   {
     step: "Agree on terms",
-    buyer: "Describe what you're buying, confirm the price in USD and the coin you'll pay with, and set your refund address.",
-    seller: "Describe what you're selling and how you'll deliver it, and set the wallet you'll be paid to.",
+    buyer: "Describe what you're buying and confirm the price in USD and the coin you'll pay with.",
+    seller: "Describe what you're selling, how you'll deliver it and the price in USD.",
   },
   {
     step: "Buyer pays EscrowShield",

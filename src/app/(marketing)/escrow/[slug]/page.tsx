@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, CheckCircle2, ShieldCheck, ShieldX } from "lucide-react";
 import { FaqAccordion } from "@/components/marketing/faq-accordion";
-import { FeeCalculator } from "@/components/marketing/fee-calculator";
+import { StartDealCard } from "@/components/marketing/start-deal-card";
 import { HowItWorksStepper } from "@/components/marketing/how-it-works-stepper";
 import { FadeUp } from "@/components/marketing/motion";
 import { Breadcrumbs, Container, CtaBand, JsonLd, Section, SectionHeading } from "@/components/marketing/primitives";
@@ -70,7 +70,7 @@ async function UseCasePageContent({ params }: { params: PageProps<"/escrow/[slug
               <strong className="text-white">{u.example.title}:</strong> {u.example.body}
             </p>
           </div>
-          <FeeCalculator preset={{ category: u.category }} className="border-white/20 shadow-2xl shadow-navy-950/50" />
+          <StartDealCard category={u.category} className="border-white/20 shadow-2xl shadow-navy-950/50" />
         </Container>
       </section>
 

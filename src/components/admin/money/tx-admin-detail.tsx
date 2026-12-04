@@ -99,7 +99,7 @@ function DetailView({ d }: { d: Detail }) {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="space-y-6">
-          <Card title="Settlement" description="Amounts come from the frozen quote; destinations from the locked addresses.">
+          <Card title="Settlement" description="Amounts come from the frozen quote and are credited to the parties' balances.">
             {d.money.amountReceived ? (
               <SettlePanel
                 txId={d.id}
@@ -134,8 +134,13 @@ function DetailView({ d }: { d: Detail }) {
             <Facts
               items={[
                 ["Company receiving", d.addresses.receiving && <MonoValue value={d.addresses.receiving} href={d.addresses.receivingUrl ?? undefined} />],
-                ["Seller payout (locked)", d.addresses.sellerPayout && <MonoValue value={d.addresses.sellerPayout} href={d.addresses.sellerPayoutUrl ?? undefined} />],
-                ["Buyer refund (locked)", d.addresses.buyerRefund && <MonoValue value={d.addresses.buyerRefund} href={d.addresses.buyerRefundUrl ?? undefined} />],
+                // Only deals from before in-app balances locked payout/refund addresses.
+                ...(d.addresses.sellerPayout
+                  ? ([["Seller payout (legacy)", <MonoValue key="sp" value={d.addresses.sellerPayout} href={d.addresses.sellerPayoutUrl ?? undefined} />]] as [string, React.ReactNode][])
+                  : []),
+                ...(d.addresses.buyerRefund
+                  ? ([["Buyer refund (legacy)", <MonoValue key="br" value={d.addresses.buyerRefund} href={d.addresses.buyerRefundUrl ?? undefined} />]] as [string, React.ReactNode][])
+                  : []),
                 ["Payment hash", d.hashes.payment && <MonoValue value={d.hashes.payment} href={d.hashes.paymentUrl ?? undefined} />],
                 ["Payout hash", d.hashes.payout && <MonoValue value={d.hashes.payout} href={d.hashes.payoutUrl ?? undefined} />],
                 ["Refund hash", d.hashes.refund && <MonoValue value={d.hashes.refund} href={d.hashes.refundUrl ?? undefined} />],

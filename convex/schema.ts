@@ -420,6 +420,9 @@ export default defineSchema({
     maxUsdCents: v.number(),
     explorerTxUrl: v.string(), // contains {hash}
     explorerAddressUrl: v.string(), // contains {address}
+    /** Withdrawal limits in base units (money model v3). Unset = no limit on that side. */
+    withdrawMinUnits: v.optional(v.string()),
+    withdrawMaxUnits: v.optional(v.string()),
     addressRegex: v.string(),
     /** Tx hash format; when absent, EVM-style or 64-hex is inferred from the address format. */
     txHashRegex: v.optional(v.string()),
@@ -460,7 +463,10 @@ export default defineSchema({
     txId: v.id("transactions"),
     assetKey: v.string(),
     amount: v.string(), // base units
-    destination: v.string(), // copied from locked record only
+    /** Legacy (before balances): the on-chain address it was sent to. */
+    destination: v.optional(v.string()),
+    /** Whose balance it credits (money model v3). */
+    recipientId: v.optional(v.id("users")),
     destinationMemo: v.optional(v.string()),
     reason: v.string(),
     status: v.union(v.literal("pending"), v.literal("paid"), v.literal("cancelled")),
@@ -484,12 +490,70 @@ export default defineSchema({
   }).index("by_tx_at", ["txId", "at"]),
 
   /** Holdings ledger: insert-only record of crypto in/out of the company wallets per asset. */
+  /** One row per user and asset: what they can withdraw now, and what's waiting on a withdrawal. */
+  balances: defineTable({
+    userId: v.id("users"),
+    assetKey: v.string(),
+    available: v.string(), // base units
+    pending: v.string(), // base units, locked by requested withdrawals
+    updatedAt: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_user_asset", ["userId", "assetKey"]),
+
+  /** Insert-only history of every balance change (the audit trail behind `balances`). */
+  balanceEntries: defineTable({
+    userId: v.id("users"),
+    assetKey: v.string(),
+    /** Signed change to `available`, base units. */
+    amount: v.string(),
+    kind: v.union(
+      v.literal("deal_payout"),
+      v.literal("deal_refund"),
+      v.literal("overpay_refund"),
+      v.literal("withdrawal_requested"),
+      v.literal("withdrawal_cancelled"),
+      v.literal("withdrawal_rejected"),
+      v.literal("withdrawal_paid"),
+      v.literal("withdrawal_adjusted"),
+    ),
+    txId: v.optional(v.id("transactions")),
+    settlementId: v.optional(v.id("settlements")),
+    withdrawalId: v.optional(v.id("withdrawals")),
+    at: v.number(),
+  })
+    .index("by_user_at", ["userId", "at"])
+    .index("by_withdrawal", ["withdrawalId"]),
+
+  withdrawals: defineTable({
+    userId: v.id("users"),
+    assetKey: v.string(),
+    amount: v.string(), // base units taken from the balance
+    walletId: v.id("payoutWallets"),
+    destination: v.string(), // copied from the saved wallet when requested
+    destinationMemo: v.optional(v.string()),
+    status: v.union(v.literal("requested"), v.literal("paid"), v.literal("rejected"), v.literal("cancelled")),
+    flags: v.array(v.string()),
+    requestedAt: v.number(),
+    reviewedBy: v.optional(v.id("users")),
+    reviewedAt: v.optional(v.number()),
+    txHash: v.optional(v.string()),
+    /** Network fee the admin paid; the user receives amount − networkFee. */
+    networkFee: v.optional(v.string()),
+    rejectReason: v.optional(v.string()),
+    /** What the user first asked for, when an admin changed the amount. */
+    requestedAmount: v.optional(v.string()),
+  })
+    .index("by_user", ["userId", "requestedAt"])
+    .index("by_status", ["status", "requestedAt"])
+    .index("by_txHash", ["txHash"]),
+
   holdingsLedger: defineTable({
     assetKey: v.string(),
     direction: v.union(v.literal("in"), v.literal("out")),
     amount: v.string(),
     txId: v.optional(v.id("transactions")),
-    refType: v.union(v.literal("payment"), v.literal("settlement"), v.literal("adjustment")),
+    refType: v.union(v.literal("payment"), v.literal("settlement"), v.literal("withdrawal"), v.literal("adjustment")),
     refId: v.optional(v.string()),
     note: v.optional(v.string()),
     at: v.number(),

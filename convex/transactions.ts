@@ -8,7 +8,7 @@ import { requireParty, roleOf, type Role } from "./lib/txAccess";
 import { appUrl, emailAddress, notifyUser } from "./lib/notify";
 import { emails } from "./lib/emailTemplates";
 import { assertNewDealsOpen, checkTerms, diffTerms, normalizeTerms, snapshotOf, swapInputV, feePayerV } from "./lib/terms";
-import { isValidAddress, TX_LIMITS } from "./lib/txRules";
+import { TX_LIMITS } from "./lib/txRules";
 import { EMAIL_RE } from "./lib/constants";
 import { normalizeEmail, normalizeUsername } from "./lib/validation";
 import { getSetting } from "./lib/settings";
@@ -32,18 +32,6 @@ async function newRef(ctx: MutationCtx): Promise<string> {
   }
 }
 
-/** Validate and store the caller's own payout (seller) or refund (buyer) address. */
-export function addressPatch(role: Role, asset: Doc<"assets">, address: string, memo?: string): Partial<Doc<"transactions">> {
-  const a = address.trim();
-  if (!isValidAddress(asset, a)) {
-    fail("INVALID_ADDRESS", `That isn't a valid ${asset.symbol} address on ${asset.network}.`);
-  }
-  if (a === asset.receivingAddress) fail("INVALID_ADDRESS", "Use your own wallet address, not EscrowShield's.");
-  const m = memo?.trim() || undefined;
-  if (m && m.length > 100) fail("INVALID_ADDRESS", "The memo/tag is too long.");
-  return role === "seller" ? { sellerPayoutAddress: a, sellerPayoutMemo: m } : { buyerRefundAddress: a, buyerRefundMemo: m };
-}
-
 // ───────────────────────── Drafts (wizard autosave) ─────────────────────────
 
 const draftArgs = {
@@ -63,6 +51,13 @@ const draftArgs = {
   myMemo: v.optional(v.string()),
   swapReceivingAddress: v.optional(v.string()),
 };
+
+/** Users never see who pays the fee (it's always split); strip it from terms sent to the browser. */
+function withoutFeePayer<T extends { feePayer?: unknown }>(t: T): Omit<T, "feePayer"> {
+  const { feePayer: _feePayer, ...rest } = t;
+  void _feePayer;
+  return rest;
+}
 
 function parseCounterparty(raw: string | undefined): { inviteEmail?: string; inviteUsername?: string } {
   const s = (raw ?? "").trim();
@@ -84,16 +79,12 @@ export const saveDraft = mutation({
       description: cap(a.description, TX_LIMITS.description.max) ?? "",
       priceUsdCents: a.priceUsdCents && Number.isInteger(a.priceUsdCents) && a.priceUsdCents > 0 ? a.priceUsdCents : 0,
       assetKey: a.assetKey ?? "",
-      feePayer: a.feePayer ?? "buyer",
+      feePayer: "split" as const, // always split equally (money model v3)
       deliveryWindowDays: a.deliveryWindowDays ?? 7,
       swapDetails: a.category === "crypto_swap" && a.swapDetails ? { ...a.swapDetails, buyerReceivingAddress: cap(a.swapReceivingAddress, 200) } : undefined,
       inviteEmail: cp.inviteEmail,
       inviteUsername: cp.inviteUsername,
       inviteMessage: cap(a.message, TX_LIMITS.message.max),
-      // Unvalidated until send; addresses are only ever *used* after lock.
-      ...(a.role === "seller"
-        ? { sellerPayoutAddress: cap(a.myAddress, 200), sellerPayoutMemo: cap(a.myMemo, 100) }
-        : { buyerRefundAddress: cap(a.myAddress, 200), buyerRefundMemo: cap(a.myMemo, 100) }),
       updatedAt: Date.now(),
     };
     if (a.id) {
@@ -155,9 +146,7 @@ export const send = mutation({
     await assertWithinPerDeal(ctx, user, terms.priceUsdCents);
     const role = tx.creatorRole;
 
-    const myAddress = role === "seller" ? tx.sellerPayoutAddress : tx.buyerRefundAddress;
-    if (!myAddress) fail("INVALID_ADDRESS", role === "seller" ? "Enter the wallet you'll be paid to." : "Enter the wallet for refunds.");
-    const addrPatch = addressPatch(role, asset, myAddress, role === "seller" ? tx.sellerPayoutMemo : tx.buyerRefundMemo);
+    // Money model v3: payouts and refunds credit in-app balances, so no payout/refund address is locked.
     if (role === "buyer" && terms.category === "crypto_swap") {
       const recv = tx.swapDetails?.buyerReceivingAddress?.trim();
       if (!recv || recv.length < 10) fail("INVALID_ADDRESS", "Enter the wallet where you'll receive the seller's crypto.");
@@ -195,7 +184,6 @@ export const send = mutation({
     await applyTransition(ctx, tx, "send", { actor: "creator", userId: user._id }, {
       patch: {
         ...terms,
-        ...addrPatch,
         swapDetails: terms.swapDetails && { ...terms.swapDetails, buyerReceivingAddress: tx.swapDetails?.buyerReceivingAddress?.trim() },
         feeUsdCents: fees.feeUsdCents,
         buyerFeeUsdCents: fees.buyerFeeUsdCents,
@@ -354,8 +342,8 @@ export const get = query({
       status: tx.status,
       role,
       isCreator,
-      terms: snapshotOf(tx),
-      fees: { feeUsdCents: tx.feeUsdCents, buyerFeeUsdCents: tx.buyerFeeUsdCents, sellerFeeUsdCents: tx.sellerFeeUsdCents },
+      // The fee is never shown to users (money model v3): no fee fields leave the server.
+      terms: withoutFeePayer(snapshotOf(tx)),
       asset: asset && { key: asset.key, symbol: asset.symbol, network: asset.network, decimals: asset.decimals, explorerTxUrl: asset.explorerTxUrl, addressRegex: asset.addressRegex },
       swapReceivingAddress: tx.swapDetails?.buyerReceivingAddress ?? null,
       myAddress: mineAddress ?? null,
@@ -390,7 +378,7 @@ export const get = query({
         message: latest.message ?? null,
         at: latest.at,
         changes: prev ? diffTerms(prev.snapshot, latest.snapshot) : [],
-        previous: prev ? prev.snapshot : null,
+        previous: prev ? withoutFeePayer(prev.snapshot) : null,
       },
       versions: versions.map((x) => ({ version: x.version, byMe: x.proposedBy === user._id, status: x.status, at: x.at, message: x.message ?? null })),
       delivery: delivery && {

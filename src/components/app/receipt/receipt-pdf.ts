@@ -7,16 +7,15 @@ const usd = (c: number) => new Intl.NumberFormat("en-US", { style: "currency", c
 const date = (ms: number | null) => (ms ? new Date(ms).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC" : "—");
 
 export const SETTLEMENT_LABEL: Record<string, string> = {
-  release: "Payout to seller",
-  split_release: "Split: payout to seller",
-  refund: "Refund to buyer",
-  split_refund: "Split: refund to buyer",
+  release: "Paid to seller",
+  split_release: "Split: paid to seller",
+  refund: "Refunded to buyer",
+  split_refund: "Split: refunded to buyer",
   overpay_refund: "Overpayment returned to buyer",
 };
 
 /** Rows shared by the on-screen receipt and the PDF, so both always say the same thing. */
 export function receiptSections(r: Receipt) {
-  const feeLine = r.feePayer === "split" ? "Split 50/50" : r.feePayer === "buyer" ? "Paid by buyer" : "Paid by seller";
   return [
     {
       title: "Deal",
@@ -30,14 +29,8 @@ export function receiptSections(r: Receipt) {
       ],
     },
     {
-      title: "Amounts (USD)",
-      rows: [
-        ["Price", usd(r.priceUsdCents)],
-        [`Escrow fee (${feeLine})`, usd(r.feeUsdCents)],
-        ["Buyer's share of the fee", usd(r.buyerFeeUsdCents)],
-        ["Seller's share of the fee", usd(r.sellerFeeUsdCents)],
-        ["Buyer paid", usd(r.priceUsdCents + r.buyerFeeUsdCents)],
-      ],
+      title: "Amount (USD)",
+      rows: [["Agreed price", usd(r.priceUsdCents)]],
     },
     {
       title: `Payment (${r.asset.symbol} · ${r.asset.network})`,
@@ -50,12 +43,19 @@ export function receiptSections(r: Receipt) {
     {
       title: "Settlement",
       rows: r.settlements.length
-        ? r.settlements.flatMap((s) => [
-            [SETTLEMENT_LABEL[s.kind] ?? s.kind, `${s.amount} ${r.asset.symbol}`],
-            ...(s.destination ? [["  To your wallet", s.destination]] : []),
-            ["  Transaction", s.txHash ?? "—"],
-            ["  Sent", date(s.paidAt)],
-          ])
+        ? r.settlements.flatMap((s) =>
+            s.toBalance
+              ? [
+                  [SETTLEMENT_LABEL[s.kind] ?? s.kind, `${s.amount} ${r.asset.symbol}`],
+                  ["  Credited to EscrowShield balance", date(s.paidAt)],
+                ]
+              : [
+                  [SETTLEMENT_LABEL[s.kind] ?? s.kind, `${s.amount} ${r.asset.symbol}`],
+                  ...(s.destination ? [["  To your wallet", s.destination]] : []),
+                  ["  Transaction", s.txHash ?? "—"],
+                  ["  Sent", date(s.paidAt)],
+                ],
+          )
         : [["Settlement", "—"]],
     },
     {

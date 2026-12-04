@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowRight, BadgeCheck, Ban, Eye, Globe2, Lock, ScanSearch, UserCheck, Users } from "lucide-react";
 import { ComparisonTable } from "@/components/marketing/comparison-table";
 import { FaqAccordion } from "@/components/marketing/faq-accordion";
-import { FeeCalculator } from "@/components/marketing/fee-calculator";
+import { StartDealCard } from "@/components/marketing/start-deal-card";
 import { HowItWorksStepper } from "@/components/marketing/how-it-works-stepper";
 import { FadeUp } from "@/components/marketing/motion";
 import {
@@ -17,8 +17,7 @@ import {
 } from "@/components/marketing/primitives";
 import { TransactionPreview } from "@/components/marketing/transaction-preview";
 import { USE_CASE_PAGES } from "@/content/usecases";
-import { getFaq, getFeeTiers } from "@/lib/content";
-import { formatPct, formatUsdCents } from "@/lib/format";
+import { getFaq } from "@/lib/content";
 
 export const metadata: Metadata = {
   title: { absolute: "EscrowShield — Buy or sell digital products safely with crypto escrow" },
@@ -37,14 +36,12 @@ const PROMISES = [
 const SECURITY = [
   { icon: Users, title: "People in the loop", body: "Every payout is checked against the payment, the delivery record and the chat before it's sent." },
   { icon: UserCheck, title: "Verified traders", body: "Everyone on EscrowShield passes an identity check reviewed by our team before trading." },
-  { icon: Lock, title: "Locked payout addresses", body: "Payout and refund addresses are fixed when terms are agreed and can't be changed mid-deal." },
+  { icon: Lock, title: "Every withdrawal checked", body: "Money lands in your EscrowShield balance. Each withdrawal to your wallet is reviewed by a person before it's sent." },
   { icon: Eye, title: "One shared truth", body: "Both sides see the same live timeline: payment, delivery, acceptance and payout." },
 ];
 
 export default async function HomePage() {
-  const [faq, tiers] = await Promise.all([getFaq(6), getFeeTiers()]);
-  const lowest = tiers.length ? Math.min(...tiers.map((t) => t.pctBps)) : null;
-  const minFee = tiers.length ? Math.min(...tiers.map((t) => t.minFeeUsdCents)) : null;
+  const faq = await getFaq(6);
 
   return (
     <>
@@ -58,7 +55,7 @@ export default async function HomePage() {
         }}
       />
 
-      {/* 1. Hero with calculator */}
+      {/* 1. Hero with the start-a-deal card */}
       <section className="bg-hero overflow-hidden text-white">
         <Container className="grid items-center gap-12 py-16 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:py-24">
           <div>
@@ -77,7 +74,7 @@ export default async function HomePage() {
               <SecondaryCta href="/how-it-works">See how it works</SecondaryCta>
             </div>
           </div>
-          <FeeCalculator className="border-white/20 shadow-2xl shadow-navy-950/50" />
+          <StartDealCard className="border-white/20 shadow-2xl shadow-navy-950/50" />
         </Container>
       </section>
 
@@ -179,32 +176,6 @@ export default async function HomePage() {
               </FadeUp>
             ))}
           </div>
-        </div>
-      </Section>
-
-      {/* 8. Fees summary */}
-      <Section>
-        <div className="grid items-center gap-10 rounded-3xl border bg-white p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:p-12">
-          <div>
-            <SectionHeading eyebrow="Fees" title="Simple, upfront pricing." />
-            <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
-              One percentage based on the size of the deal, agreed by both sides upfront.
-              {lowest !== null && minFee !== null && (
-                <>
-                  {" "}
-                  From <strong className="text-navy-900">{formatPct(lowest)}</strong> with a minimum of{" "}
-                  <strong className="text-navy-900">{formatUsdCents(minFee, { whole: true })}</strong> per deal.
-                </>
-              )}{" "}
-              You choose who pays: the buyer, the seller, or half each.
-            </p>
-          </div>
-          <Link
-            href="/fees"
-            className="inline-flex items-center gap-2 justify-self-start rounded-xl bg-navy-900 px-5 py-3 font-semibold text-white hover:bg-navy-800"
-          >
-            See all fees <ArrowRight className="size-4" />
-          </Link>
         </div>
       </Section>
 

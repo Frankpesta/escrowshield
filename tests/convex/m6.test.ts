@@ -14,7 +14,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const DUE = "1548.75";
+const DUE = "1537.5";
 const risks = (t: T, txId?: Id<"transactions">) =>
   t.run(async (ctx) => (await ctx.db.query("riskEvents").collect()).filter((r) => !txId || r.txId === txId));
 
@@ -142,8 +142,11 @@ describe("risk rules", () => {
   it("shared wallet → high flag at lock → automatic hold once funded; the hold stays until the flag is cleared", async () => {
     const t = setup();
     const { seller, buyer, admin } = await world(t);
+    // Both sides have saved the same payout wallet.
+    await seller.client.mutation(api.wallets.add, { assetKey: "USDT_TRON", address: SELLER_WALLET, label: "Mine" });
+    await buyer.client.mutation(api.wallets.add, { assetKey: "USDT_TRON", address: SELLER_WALLET, label: "Also mine" });
     const id = await sentDeal(seller);
-    await buyer.client.mutation(api.terms.accept, { txId: id, version: 1, myAddress: SELLER_WALLET });
+    await buyer.client.mutation(api.terms.accept, { txId: id, version: 1 });
     expect((await risks(t, id)).map((r) => [r.rule, r.severity])).toEqual([["shared_address", "high"]]);
     expect((await getTx(t, id))!.flags).toContain("risk:shared_address");
 
@@ -180,16 +183,14 @@ describe("risk rules", () => {
     expect((await risks(t, b)).map((r) => r.rule).sort()).toEqual(["shared_device", "shared_ip"]);
   });
 
-  it("watchlisted addresses flag the deal at lock, and a saved wallet flags the user", async () => {
+  it("saving a watchlisted wallet flags the user", async () => {
     const t = setup();
-    const { seller, buyer, admin } = await world(t);
+    const { buyer, admin } = await world(t);
     await admin.client.mutation(api.adminRisk.addWatch, { address: BUYER_WALLET, note: "Linked to a reported scam" });
     await expectCode(admin.client.mutation(api.adminRisk.addWatch, { address: BUYER_WALLET, note: "Twice" }), "DUPLICATE");
     await buyer.client.mutation(api.wallets.add, { assetKey: "USDT_TRON", address: BUYER_WALLET, label: "Mine" });
-    const id = await sentDeal(seller);
-    await buyer.client.mutation(api.terms.accept, { txId: id, version: 1, myAddress: BUYER_WALLET });
     const all = await risks(t);
-    expect(all.filter((r) => r.rule === "watchlist_address").map((r) => (r.txId ? "deal" : "user")).sort()).toEqual(["deal", "user"]);
+    expect(all.filter((r) => r.rule === "watchlist_address").map((r) => (r.txId ? "deal" : "user"))).toEqual(["user"]);
   });
 
   it("a new account with a deal over half its per-deal limit gets a medium flag", async () => {
@@ -284,8 +285,8 @@ describe("disputes", () => {
     expect(buyerView?.publicReason).toContain("70%");
     await expectCode(w.buyer.client.mutation(api.disputes.addEvidence, { txId: w.id, text: "One more thing to add.", attachmentIds: [] }), "INVALID_STATE");
 
-    await w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[0]!, txHash: hash("1") });
-    await w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[1]!, txHash: hash("2") });
+    expect(settlementIds).toHaveLength(2);
+    await w.admin.client.mutation(api.adminSettlements.credit, { txId: w.id });
     expect(await w.buyer.client.query(api.disputes.mine, {})).toMatchObject([{ status: "resolved", outcome: "split" }]);
     const users = await t.run((ctx) => Promise.all([ctx.db.get(w.buyer.userId), ctx.db.get(w.seller.userId)]));
     expect(users.map((u) => u?.disputesLost ?? 0)).toEqual([0, 0]);
@@ -299,7 +300,8 @@ describe("disputes", () => {
     await w.admin.client.mutation(api.adminSettlements.cancelPrepared, { txId: w.id, reason: "Decided too early" });
     expect((await w.admin.client.query(api.adminDisputes.get, { id: w.disputeId }))?.status).toBe("open");
     const { settlementIds } = await w.admin.client.mutation(api.adminDisputes.decide, { id: w.disputeId, outcome: "refund", publicReason: "The domain was not delivered as described.", internalReason: "Seller failed to provide DNS." });
-    await w.admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[0]!, txHash: hash("3") });
+    expect(settlementIds).toHaveLength(1);
+    await w.admin.client.mutation(api.adminSettlements.credit, { txId: w.id });
     expect((await getTx(t, w.id))!.status).toBe("refunded");
     expect((await t.run((ctx) => ctx.db.get(w.seller.userId)))?.disputesLost).toBe(1);
   });
@@ -356,9 +358,9 @@ describe("lifecycle edge cases (plan §2)", () => {
     await expectCode(seller.client.mutation(api.deliveries.markDelivered, { txId: id, method: "crypto_sent", notes: "Sent the coins.", attachmentIds: [] }), "INVALID_HASH");
     await seller.client.mutation(api.deliveries.markDelivered, { txId: id, method: "crypto_sent", notes: "Sent 0.015 BTC to your address.", txHash: hash("9"), attachmentIds: [] });
     await buyer.client.mutation(api.deliveries.accept, { txId: id });
-    const { settlementIds } = await admin.client.mutation(api.adminSettlements.prepare, { txId: id, kind: "release", reason: "Buyer confirmed the BTC arrived." });
-    await admin.client.mutation(api.adminSettlements.markPaid, { settlementId: settlementIds[0]!, txHash: hash("8") });
-    expect((await getTx(t, id))!).toMatchObject({ status: "completed", payoutAmount: "1500000000" });
+    await admin.client.mutation(api.adminSettlements.prepare, { txId: id, kind: "release", reason: "Buyer confirmed the BTC arrived." });
+    await admin.client.mutation(api.adminSettlements.credit, { txId: id });
+    expect((await getTx(t, id))!).toMatchObject({ status: "completed", payoutAmount: "1462500000" });
   });
 
   it("late payment: paid after the quote expired is judged against the frozen quote", async () => {
@@ -370,7 +372,7 @@ describe("lifecycle edge cases (plan §2)", () => {
     vi.setSystemTime(Date.now() + 20 * 60_000); // the 15-minute quote has expired
     await buyer.client.mutation(api.payments.submit, { txId: id, txHash: hash("a") });
     const ev = await t.run((ctx) => ctx.db.query("txEvents").filter((q) => q.eq(q.field("type"), "submit_payment")).first());
-    expect(ev?.data).toMatchObject({ quoteExpired: true, amountDue: "1548750000" });
+    expect(ev?.data).toMatchObject({ quoteExpired: true, amountDue: "1537500000" });
     expect((await admin.client.query(api.adminPayments.queue, {})).submitted[0]?.quote?.expiredBeforeSubmit).toBe(true);
     expect(await admin.client.mutation(api.adminPayments.confirm, { txId: id, amount: "1500" })).toEqual({ status: "underpaid" });
   });

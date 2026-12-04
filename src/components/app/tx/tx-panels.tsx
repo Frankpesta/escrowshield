@@ -24,7 +24,6 @@ import { cn } from "@/lib/utils";
 import { Countdown, CopyButton, MonoValue, useNow } from "./bits";
 import { checkTxFile, useTxUpload } from "./use-tx-upload";
 import { CounterDialog, DeclineDialog, AcceptDeliveryDialog } from "./tx-dialogs";
-import { SavedWalletPicker } from "@/components/app/wallets/saved-wallet-picker";
 import { DisputeThread } from "./dispute-thread";
 
 export type Detail = NonNullable<FunctionReturnType<typeof api.transactions.get>>;
@@ -116,7 +115,7 @@ export function ContextPanel({ d }: { d: Detail }) {
           <Panel tone="warning" icon={AlertTriangle} title="Cancelled after the delivery window">
             <p>
               {d.cancelRequest.byMe
-                ? "You cancelled because the delivery window ended. Our team will refund your payment to your locked refund wallet."
+                ? "You cancelled because the delivery window ended. Our team will refund your payment to your EscrowShield balance."
                 : "The buyer cancelled because your delivery window ended. Our team will refund the buyer, so you can no longer deliver."}
             </p>
           </Panel>
@@ -128,7 +127,7 @@ export function ContextPanel({ d }: { d: Detail }) {
     case "accepted":
       return (
         <Panel tone="success" icon={CheckCircle2} title="Accepted. EscrowShield is processing the payout">
-          <p>{d.role === "seller" ? "Our team will send your payout to your locked wallet and email you the transaction hash." : "Thanks for confirming. The seller will be paid by our team."}</p>
+          <p>{d.role === "seller" ? "Our team will release your payment to your EscrowShield balance. You'll get an email, and you can withdraw it straight away." : "Thanks for confirming. The seller will be paid by our team."}</p>
         </Panel>
       );
     case "disputed":
@@ -199,47 +198,29 @@ function InvitePending({ d }: { d: Detail }) {
   );
 }
 
-function AddressFields({ d, address, setAddress, memo, setMemo, recv, setRecv }: { d: Detail; address: string; setAddress: (v: string) => void; memo: string; setMemo: (v: string) => void; recv: string; setRecv: (v: string) => void }) {
-  return (
-    <div className="space-y-3 rounded-xl border bg-surface p-4">
-      <p className="text-sm font-medium text-navy-900">
-        {d.role === "seller" ? "Your payout wallet" : "Your refund wallet"} · {d.asset?.symbol} on {d.asset?.network}
+/** Money model v3: payouts and refunds go to the in-app balance, so only a swap buyer gives a wallet. */
+function AddressFields({ d, recv, setRecv }: { d: Detail; recv: string; setRecv: (v: string) => void }) {
+  if (!(d.role === "buyer" && d.terms.category === "crypto_swap")) {
+    return (
+      <p className="rounded-xl border bg-surface p-4 text-sm text-muted-foreground">
+        {d.role === "seller"
+          ? "When the deal completes, your payment goes to your EscrowShield balance, ready to withdraw."
+          : "If the deal is refunded, the money goes back to your EscrowShield balance."}
       </p>
-      <SavedWalletPicker
-        assetKey={d.asset?.key}
-        value={address}
-        onPick={(addr, m) => {
-          setAddress(addr);
-          setMemo(m);
-        }}
-      />
-      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_160px]">
-        <div className="space-y-1">
-          <Label htmlFor="addr">Address</Label>
-          <Input id="addr" className="font-mono text-sm" value={address} onChange={(e) => setAddress(e.target.value.trim())} spellCheck={false} />
-        </div>
-        <div className="space-y-1">
-          <Label htmlFor="memo">Memo (optional)</Label>
-          <Input id="memo" className="font-mono text-sm" value={memo} onChange={(e) => setMemo(e.target.value)} />
-        </div>
-      </div>
-      {d.role === "buyer" && d.terms.category === "crypto_swap" && (
-        <div className="space-y-1">
-          <Label htmlFor="recv">
-            Your {d.terms.swapDetails?.assetSymbol} wallet on {d.terms.swapDetails?.network} (the seller sends here)
-          </Label>
-          <Input id="recv" className="font-mono text-sm" value={recv} onChange={(e) => setRecv(e.target.value.trim())} spellCheck={false} />
-        </div>
-      )}
-      <p className="text-xs text-muted-foreground">It locks into the deal when terms are agreed and can&apos;t be changed afterwards.</p>
+    );
+  }
+  return (
+    <div className="space-y-1 rounded-xl border bg-surface p-4">
+      <Label htmlFor="recv">
+        Your {d.terms.swapDetails?.assetSymbol} wallet on {d.terms.swapDetails?.network} (the seller sends here)
+      </Label>
+      <Input id="recv" className="font-mono text-sm" value={recv} onChange={(e) => setRecv(e.target.value.trim())} spellCheck={false} />
     </div>
   );
 }
 
 function TermsReview({ d }: { d: Detail }) {
   const accept = useMutation(api.terms.accept);
-  const [address, setAddress] = useState(d.myAddress ?? "");
-  const [memo, setMemo] = useState(d.myMemo ?? "");
   const [recv, setRecv] = useState(d.swapReceivingAddress ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -249,7 +230,7 @@ function TermsReview({ d }: { d: Detail }) {
     setBusy(true);
     setError(null);
     try {
-      await accept({ txId: d.id as Id<"transactions">, version: v.version, myAddress: address || undefined, myMemo: memo || undefined, swapReceivingAddress: recv || undefined });
+      await accept({ txId: d.id as Id<"transactions">, version: v.version, swapReceivingAddress: recv || undefined });
       toast.success("Terms agreed. The deal is locked.");
     } catch (e) {
       setError(errorMessage(e));
@@ -271,7 +252,7 @@ function TermsReview({ d }: { d: Detail }) {
       )}
       {v.message && <p className="mt-3 rounded-lg bg-surface p-3 italic">&ldquo;{v.message}&rdquo;</p>}
       <div className="mt-4">
-        <AddressFields d={d} address={address} setAddress={setAddress} memo={memo} setMemo={setMemo} recv={recv} setRecv={setRecv} />
+        <AddressFields d={d} recv={recv} setRecv={setRecv} />
       </div>
       <FormError message={error} />
       <div className="mt-4 flex flex-wrap gap-2">
@@ -285,7 +266,7 @@ function TermsReview({ d }: { d: Detail }) {
           Decline
         </Button>
       </div>
-      <CounterDialog open={dialog === "counter"} onOpenChange={(o) => setDialog(o ? "counter" : null)} d={d} address={address} memo={memo} recv={recv} />
+      <CounterDialog open={dialog === "counter"} onOpenChange={(o) => setDialog(o ? "counter" : null)} d={d} recv={recv} />
       <DeclineDialog open={dialog === "decline"} onOpenChange={(o) => setDialog(o ? "decline" : null)} txId={d.id as Id<"transactions">} />
     </Panel>
   );
@@ -366,8 +347,7 @@ function PaymentPanel({ d }: { d: Detail }) {
               <Skeleton className="h-8 w-48" />
             )}
             <p className="text-xs text-muted-foreground">
-              = {formatUsdCents(info.buyerPaysUsdCents)} ({formatUsdCents(info.priceUsdCents)} price
-              {info.buyerFeeUsdCents > 0 && ` + ${formatUsdCents(info.buyerFeeUsdCents)} fee`})
+              = {formatUsdCents(info.buyerPaysUsdCents)}
               {q && ` at $${Number(q.usdPerUnit).toLocaleString("en-US", { maximumFractionDigits: 6 })} per ${info.asset.symbol}`}
             </p>
             {q && (
@@ -471,7 +451,7 @@ function TopupPanel({ d }: { d: Detail }) {
               </p>
             )}
           </div>
-          <p className="text-muted-foreground">If you can&apos;t top up, contact support and we&apos;ll refund what we received to your locked refund wallet.</p>
+          <p className="text-muted-foreground">If you can&apos;t top up, contact support and we&apos;ll refund what we received to your EscrowShield balance.</p>
         </div>
         {info.receivingAddress && <QR value={info.receivingAddress} />}
       </div>
@@ -502,7 +482,7 @@ function BuyerFunded({ d }: { d: Detail }) {
           Delivery due in <Countdown to={d.deliveryDeadline} expiredText="overdue" /> ({fmtDateTime(d.deliveryDeadline)}).
         </p>
       )}
-      {d.cancelRequest && <p className="mt-2 font-medium">You cancelled because the delivery was late. Our team will refund you to your locked refund wallet.</p>}
+      {d.cancelRequest && <p className="mt-2 font-medium">You cancelled because the delivery was late. Our team will refund you to your EscrowShield balance.</p>}
     </Panel>
   );
 }

@@ -52,7 +52,7 @@ export const USE_CASE_PAGES: UseCase[] = [
       { scam: "A domain is transferred, then pulled back with a chargeback.", protection: "Crypto payments can't be charged back, and the seller's payout is final once released." },
       { scam: "A fake 'escrow' site sends you its own payment address.", protection: "Payment details only ever appear inside your EscrowShield dashboard." },
     ],
-    example: { title: "Example", body: "A $4,000 .com domain paid in USDT on Tron, with the fee split 50/50. The seller pushes the domain; the buyer accepts the next day." },
+    example: { title: "Example", body: "A $4,000 .com domain paid in USDT on Tron. The seller pushes the domain; the buyer accepts the next day." },
   },
   {
     slug: "digital-goods",
@@ -88,7 +88,7 @@ export const USE_CASE_PAGES: UseCase[] = [
       { scam: "Files that don't match the description.", protection: "The terms record exactly what was promised, and you only accept once you've checked." },
       { scam: "A buyer who claims the product never arrived.", protection: "Delivery proof is recorded on the transaction, so our team can see what was sent." },
     ],
-    example: { title: "Example", body: "Ten software licence keys for $600, paid in USDC on Ethereum, with the buyer paying the fee." },
+    example: { title: "Example", body: "Ten software licence keys for $600, paid in USDC on Ethereum." },
   },
   {
     slug: "online-businesses",

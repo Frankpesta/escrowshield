@@ -6,7 +6,7 @@ import { Callout, CtaBand, PageHero, Section, SectionHeading } from "@/component
 export const metadata: Metadata = {
   title: "Security and custody",
   description:
-    "How EscrowShield protects money in escrow: people approve every payout, payout addresses are locked per deal, every trader is verified, and every payment is reviewed.",
+    "How EscrowShield protects money in escrow: people approve every payout and withdrawal, every trader is verified, and every payment is reviewed.",
   alternates: { canonical: "/security" },
 };
 
@@ -18,8 +18,8 @@ const PILLARS = [
   },
   {
     icon: Lock,
-    title: "Locked payout addresses",
-    body: "Your payout or refund address is locked into each transaction when terms are agreed, so it can't be changed mid-deal — even by someone who gets into your account.",
+    title: "Reviewed withdrawals",
+    body: "Completed deals and refunds go to your EscrowShield balance. Every withdrawal to your own wallet is checked by our team before it's sent, and you're emailed whenever a wallet is added to your account.",
   },
   {
     icon: UserCheck,

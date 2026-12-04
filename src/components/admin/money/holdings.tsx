@@ -49,6 +49,7 @@ export function Holdings() {
                   ["Total received", <Amount key="i" value={r.totalIn} symbol={r.symbol} />],
                   ["Total sent out", <Amount key="o" value={r.totalOut} symbol={r.symbol} />],
                   ["Held for open deals", <Amount key="h" value={r.heldForDeals} symbol={r.symbol} />],
+                  ["Owed in user balances", <Amount key="ub" value={r.heldInBalances} symbol={r.symbol} />],
                   ["Fees and dust retained", <Amount key="k" value={r.retained} symbol={r.symbol} className={r.mismatch ? "text-red-700" : undefined} />],
                   ["Open deals with money", r.openDeals],
                   ["Prepared, not yet sent", r.pendingPayouts.count ? <Amount key="p" value={`${r.pendingPayouts.amount} (${r.pendingPayouts.count})`} symbol={r.symbol} /> : "None"],

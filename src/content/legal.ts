@@ -22,7 +22,7 @@ EscrowShield holds a buyer's crypto payment for a transaction between a buyer an
 Transactions may only be for digital products: domains and websites, digital goods, online businesses and peer-to-peer crypto swaps. See [Prohibited items](/legal/prohibited-items).
 
 ## 5. Fees
-Fees are shown before you agree a transaction and are fixed when both parties accept the terms. Blockchain network fees are separate.
+EscrowShield charges a fee of **5% of the agreed price** on every transaction. The fee is **split equally**: the buyer pays 2.5%, which is included in the amount due on the payment page, and the seller pays 2.5%, which is deducted from the amount credited to the seller. The fee is fixed when both parties accept the terms. If a transaction is fully refunded, [COUNSEL: confirm whether the fee is refunded]. Blockchain network fees are separate.
 
 ## 6. Your obligations
 Describe what you sell accurately, deliver what you agree, communicate inside the transaction, and never ask anyone to pay outside the platform.
@@ -59,7 +59,7 @@ Funds are held in EscrowShield-controlled wallets and tracked per transaction. [
 After the transaction is funded, the seller delivers and records proof. The buyer accepts or opens a dispute. Acceptance is final once the payout is sent.
 
 ## 5. Releases and refunds
-Every payout and refund is decided and sent by EscrowShield staff, only to the payout or refund address locked into the transaction when the terms were accepted. Nothing is released automatically.
+Every payout and refund is decided by EscrowShield staff and credited to the recipient's EscrowShield balance. Nothing is released automatically. Users withdraw their balance to a wallet they have saved; every withdrawal is reviewed and sent by EscrowShield staff, and the blockchain network fee is deducted from the amount sent. [COUNSEL: confirm wording for holding customer balances.]
 
 ## 6. Disputes
 Either party may open a dispute after funding and before completion. Funds are frozen while it is open. EscrowShield's decision — release, refund or split — binds both parties within the platform.

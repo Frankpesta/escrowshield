@@ -75,6 +75,12 @@ export const removeTestAccounts = internalMutation({
         await ctx.db.delete(k._id);
       }
       for (const n of await ctx.db.query("notifications").withIndex("by_user_at", (q) => q.eq("userId", u._id)).collect()) await ctx.db.delete(n._id);
+      for (const b of await ctx.db.query("balances").withIndex("by_user", (q) => q.eq("userId", u._id)).collect()) await ctx.db.delete(b._id);
+      for (const e of await ctx.db.query("balanceEntries").withIndex("by_user_at", (q) => q.eq("userId", u._id)).collect()) await ctx.db.delete(e._id);
+      for (const w of await ctx.db.query("withdrawals").withIndex("by_user", (q) => q.eq("userId", u._id)).collect()) {
+        if (w.txHash) for (const l of await ctx.db.query("holdingsLedger").withIndex("by_refId", (q) => q.eq("refId", w.txHash)).collect()) await ctx.db.delete(l._id);
+        await ctx.db.delete(w._id);
+      }
       for (const np of await ctx.db.query("notificationPrefs").withIndex("by_user", (q) => q.eq("userId", u._id)).collect()) await ctx.db.delete(np._id);
       for (const w of await ctx.db.query("payoutWallets").withIndex("by_user", (q) => q.eq("userId", u._id)).collect()) await ctx.db.delete(w._id);
       for (const r of await ctx.db.query("riskEvents").withIndex("by_user", (q) => q.eq("userId", u._id)).collect()) await ctx.db.delete(r._id);

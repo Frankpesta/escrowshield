@@ -90,6 +90,7 @@ export function AssetsAdmin() {
   const all = useAuthedQuery(api.adminPlatform.assets);
   const update = useMutation(api.adminPlatform.updateAsset);
   const setTickers = useMutation(api.adminPlatform.setPriceTickers);
+  const setLimits = useMutation(api.adminWithdrawals.setLimits);
   const rows = all?.filter((a) => !a.archived);
   return (
     <div className="space-y-6">
@@ -159,6 +160,12 @@ export function AssetsAdmin() {
                   ...(a.memoRequired || a.receivingMemo ? ([["Memo / tag", a.receivingMemo ?? <span className="text-amber-700">Required, not set</span>]] as [string, React.ReactNode][]) : []),
                   ["Deal size", `${usd(a.minUsdCents)} – ${usd(a.maxUsdCents)}`],
                   [
+                    "Withdrawals",
+                    a.withdrawMin || a.withdrawMax
+                      ? `${a.withdrawMin ? `min ${a.withdrawMin}` : "no min"} · ${a.withdrawMax ? `max ${a.withdrawMax}` : "no max"} ${a.symbol}`
+                      : "No limits set",
+                  ],
+                  [
                     "Price",
                     a.usd ? (
                       `$${Number(a.usd).toLocaleString("en-US", { maximumFractionDigits: 6 })}${a.priceUpdatedAt ? ` · ${fmtDateTime(a.priceUpdatedAt)}` : ""}`
@@ -209,6 +216,23 @@ export function AssetsAdmin() {
                   submitLabel="Save limits"
                   success="Limits saved"
                   onSubmit={(v) => update({ key: a.key, minUsdCents: toCents(v.min), maxUsdCents: toCents(v.max), reason: v.reason! })}
+                />
+                <FormDialog
+                  trigger={
+                    <Button variant="ghost" size="sm">
+                      Withdrawal limits
+                    </Button>
+                  }
+                  title={`Withdrawal limits: ${a.symbol} on ${a.network}`}
+                  description={`In ${a.symbol}. Users can't request less than the minimum or more than the maximum in one withdrawal. Leave a field empty for no limit.`}
+                  fields={[
+                    { name: "min", label: `Minimum (${a.symbol})`, optional: true, inputMode: "decimal", defaultValue: a.withdrawMin ?? "" },
+                    { name: "max", label: `Maximum (${a.symbol})`, optional: true, inputMode: "decimal", defaultValue: a.withdrawMax ?? "" },
+                    REASON,
+                  ]}
+                  submitLabel="Save limits"
+                  success="Withdrawal limits saved"
+                  onSubmit={(v) => setLimits({ key: a.key, min: v.min || undefined, max: v.max || undefined, reason: v.reason! })}
                 />
                 <FormDialog
                   trigger={

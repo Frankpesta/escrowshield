@@ -8,7 +8,6 @@ const base = (process.env.APP_URL ?? "http://localhost:3000").replace(/\/$/, "")
 const STATIC = [
   ["/", 1],
   ["/how-it-works", 0.9],
-  ["/fees", 0.9],
   ["/security", 0.8],
   ["/supported-crypto", 0.8],
   ["/why-crypto-escrow", 0.7],
