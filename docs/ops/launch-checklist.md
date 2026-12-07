@@ -1,4 +1,4 @@
-# EscrowShield — Launch checklist
+# Es-crow — Launch checklist
 
 Tick every item before opening sign-ups. Items marked **(owner)** need a decision or action from the business, not engineering.
 

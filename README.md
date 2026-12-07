@@ -1,4 +1,4 @@
-# EscrowShield
+# Es-crow
 
 Custodial crypto escrow for digital deals. Next.js 16 (App Router) + Convex.
 
@@ -18,8 +18,9 @@ pnpm dev                           # terminal 2: http://localhost:3000
 ```
 
 First admin: `npx convex run seed:inviteAdmin '{"email":"you@example.com"}'` prints an invite URL
-(and emails it when Resend is configured). Without `RESEND_API_KEY`, all emails (including
-verification codes) are stored in the `emailOutbox` table — view them in the Convex dashboard.
+and emails it. Email needs `RESEND_API_KEY` and `EMAIL_FROM` set on the Convex deployment
+(`npx convex env set ...`), with the sender's domain verified in Resend; email content is never
+stored or logged.
 
 ## Checks
 

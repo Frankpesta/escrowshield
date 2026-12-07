@@ -136,7 +136,7 @@ async function UseCasePageContent({ params }: { params: PageProps<"/escrow/[slug
       )}
 
       <Section>
-        <SectionHeading eyebrow="Related" title="Other ways to use EscrowShield." />
+        <SectionHeading eyebrow="Related" title="Other ways to use Es-crow." />
         <div className="mt-8 grid gap-4 md:grid-cols-3">
           {related.map((r) => (
             <Link key={r.slug} href={`/escrow/${r.slug}`} className="group rounded-2xl border bg-white p-5 hover:shadow-md">

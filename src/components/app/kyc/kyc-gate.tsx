@@ -6,7 +6,7 @@ import { BadgeCheck, Clock, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /** /app screens usable before KYC approval (plan §3). Everything else is gated. */
-const OPEN_PATHS = ["/app/verification", "/app/settings", "/app/help", "/app/invite", "/app/limits", "/app/notifications"];
+const OPEN_PATHS = ["/app/verification", "/app/settings", "/app/help", "/app/invite", "/app/notifications"];
 
 export function isKycOpenPath(pathname: string) {
   return pathname === "/app" || OPEN_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

@@ -31,7 +31,7 @@ export function SettleQueue() {
     <div className="space-y-6">
       <PageHeader
         title="Release & refunds"
-        description="Decide each settlement, then credit it to the parties' EscrowShield balances. Users withdraw separately (see Withdrawals). Oldest first."
+        description="Decide each settlement, then credit it to the parties' Es-crow balances. Users withdraw separately (see Withdrawals). Oldest first."
       />
       <div role="tablist" aria-label="Queue" className="flex flex-wrap gap-1 rounded-lg border bg-white p-1">
         {TABS.map((t) => {

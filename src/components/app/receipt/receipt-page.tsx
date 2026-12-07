@@ -35,7 +35,7 @@ export function ReceiptPage() {
       const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
       const a = document.createElement("a");
       a.href = url;
-      a.download = `EscrowShield-receipt-${r.ref}.pdf`;
+      a.download = `Es-crow-receipt-${r.ref}.pdf`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch {

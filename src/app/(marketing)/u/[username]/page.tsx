@@ -9,7 +9,7 @@ import { getPublicProfile } from "@/lib/content";
 export async function generateMetadata({ params }: PageProps<"/u/[username]">): Promise<Metadata> {
   const { username } = await params;
   return {
-    title: `@${username} on EscrowShield`,
+    title: `@${username} on Es-crow`,
     // Profiles are for counterparties checking each other, not for search engines.
     robots: { index: false, follow: false },
   };
@@ -45,7 +45,7 @@ async function ProfileContent({ params }: { params: PageProps<"/u/[username]">["
           </div>
           {p.bio && <p className="mt-4 text-slate-700">{p.bio}</p>}
           <dl className="mt-6 grid gap-4 sm:grid-cols-2">
-            <Stat icon={BadgeCheck} label="Identity" value={p.verified ? "Verified by EscrowShield" : "Not verified yet"} />
+            <Stat icon={BadgeCheck} label="Identity" value={p.verified ? "Verified by Es-crow" : "Not verified yet"} />
             <Stat icon={CalendarDays} label="Member since" value={fmt(p.memberSince)} />
             <Stat icon={CheckCircle2} label="Completed deals" value={String(p.completedCount)} />
             <Stat icon={Star} label="Rating" value={p.ratingCount ? `${p.ratingAvg.toFixed(1)} / 5 from ${p.ratingCount}` : "No ratings yet"} />
@@ -69,7 +69,7 @@ async function ProfileContent({ params }: { params: PageProps<"/u/[username]">["
           )}
         </div>
         <p className="text-center text-xs text-muted-foreground">
-          Always trade through EscrowShield&apos;s dashboard. We never ask you to pay anywhere else.
+          Always trade through Es-crow&apos;s dashboard. We never ask you to pay anywhere else.
         </p>
       </div>
     </Section>

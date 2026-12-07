@@ -32,6 +32,18 @@ export function PaymentQueue() {
         )}
       </Card>
       <Card
+        title={`Swap deposits from sellers${data ? ` (${data.swapDeposits.length})` : ""}`}
+        description="In a two-sided swap the seller deposits a second coin after the buyer's payment is secured. Confirm what arrived; once the full amount is in, the deal is ready to release."
+      >
+        {data === undefined ? <Loading rows={1} /> : data.swapDeposits.length === 0 ? <Empty>No swap deposits waiting.</Empty> : (
+          <div className="space-y-4">
+            {data.swapDeposits.map((r) => (
+              <SwapDepositCard key={r.id} r={r} />
+            ))}
+          </div>
+        )}
+      </Card>
+      <Card
         title={`Underpaid, waiting for a top-up${data ? ` (${data.underpaid.length})` : ""}`}
         description="The buyer was asked to send the difference. Refund what was received from the Release & refunds queue if they don't."
       >
@@ -53,6 +65,82 @@ export function PaymentQueue() {
           </ul>
         )}
       </Card>
+    </div>
+  );
+}
+
+type DepositRow = FunctionReturnType<typeof api.adminPayments.queue>["swapDeposits"][number];
+
+function SwapDepositCard({ r }: { r: DepositRow }) {
+  const confirm = useMutation(api.adminPayments.confirmSwapDeposit);
+  const notFound = useMutation(api.adminPayments.swapDepositNotFound);
+  return (
+    <div className="rounded-xl border p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <Link href={`/admin/transactions/view?id=${r.id}`} className="font-medium text-navy-900 hover:underline">
+            {r.ref} · {r.title}
+          </Link>
+          <p className="text-sm text-muted-foreground">
+            Seller @{r.seller?.username} · reported {r.submittedAt ? timeAgo(r.submittedAt) : "—"}
+          </p>
+        </div>
+        <Tag tone="info">Swap deposit</Tag>
+      </div>
+      <Facts
+        className="mt-3"
+        items={[
+          ["Agreed deposit", <Amount key="a" value={r.amountDue} symbol={r.asset.symbol} />],
+          ["Received so far", <Amount key="b" value={r.receivedSoFar} symbol={r.asset.symbol} />],
+          ["Still due", <Amount key="c" value={r.remaining} symbol={r.asset.symbol} className="font-semibold" />],
+          ["Network", r.asset.network],
+          ["Company address", <MonoValue key="d" value={r.receivingAddress} href={r.receivingAddressUrl ?? undefined} />],
+          ...(r.receivingMemo ? ([["Memo", <span key="m" className="font-mono">{r.receivingMemo}</span>]] as [string, React.ReactNode][]) : []),
+          [
+            "Reported hash",
+            <span key="h" className="flex items-center gap-1">
+              <MonoValue value={r.txHash} href={r.txUrl ?? undefined} />
+              {r.txUrl && (
+                <a href={r.txUrl} target="_blank" rel="noopener noreferrer" aria-label="Open in explorer" className="text-emerald-700">
+                  <ExternalLink className="size-3.5" />
+                </a>
+              )}
+            </span>,
+          ],
+        ]}
+      />
+      <div className="mt-4 flex flex-wrap gap-2">
+        <FormDialog
+          trigger={
+            <Button size="sm" className="bg-emerald-600 text-white hover:bg-emerald-700">
+              <CheckCircle2 className="size-4" /> Record amount received
+            </Button>
+          }
+          title={`Seller's deposit: ${r.ref}`}
+          description={`Enter exactly what the explorer shows arriving at the company ${r.asset.symbol} address for this hash. Enough → the deal is ready to release. Less → the seller is asked to send the rest.`}
+          fields={[
+            { name: "amount", label: `Amount received (${r.asset.symbol})`, inputMode: "decimal", mono: true, fill: { label: "Fill the amount still due", value: r.remaining } },
+            { name: "note", label: "Note (audit log)", kind: "textarea", optional: true },
+          ]}
+          submitLabel="Confirm deposit"
+          success="Deposit recorded"
+          onSubmit={(v) => confirm({ txId: r.id, amount: v.amount!, note: v.note || undefined })}
+        />
+        <FormDialog
+          trigger={
+            <Button size="sm" variant="outline">
+              <SearchX className="size-4" /> Not found
+            </Button>
+          }
+          title="Deposit not found"
+          description="The seller is asked to check the hash and network and report it again."
+          tone="danger"
+          fields={[{ name: "reason", label: "Reason (shown to the seller)", kind: "textarea" }]}
+          submitLabel="Mark not found"
+          success="Seller asked to resubmit"
+          onSubmit={(v) => notFound({ txId: r.id, reason: v.reason! })}
+        />
+      </div>
     </div>
   );
 }

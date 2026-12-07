@@ -28,7 +28,6 @@ import * as adminWithdrawals from "../../convex/adminWithdrawals";
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-02T12:00:00Z"));
-  delete process.env.RESEND_API_KEY;
 });
 afterEach(() => vi.useRealTimers());
 
@@ -384,6 +383,8 @@ describe("admin-only access", () => {
       "adminPayments:queue": {},
       "adminPayments:confirm": { txId: id, amount: "1" },
       "adminPayments:notFound": { txId: id, reason: "reason here" },
+      "adminPayments:confirmSwapDeposit": { txId: id, amount: "1" },
+      "adminPayments:swapDepositNotFound": { txId: id, reason: "reason here" },
       "adminSettlements:queue": {},
       "adminSettlements:list": {},
       "adminSettlements:prepare": { txId: id, kind: "release", reason: "reason here" },
@@ -413,7 +414,6 @@ describe("admin-only access", () => {
       "adminRisk:watchlist": {},
       "adminRisk:addWatch": { address: BUYER_WALLET, note: "note" },
       "adminRisk:removeWatch": { id: watchId, reason: "reason here" },
-      "adminRisk:setTier": { userId: buyer.userId, tier: 3, reason: "reason here" },
       "adminUsers:list": {},
       "adminUsers:counts": {},
       "adminUsers:get": { id: buyer.userId },

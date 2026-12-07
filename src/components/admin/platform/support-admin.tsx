@@ -176,7 +176,7 @@ function Ticket({ id }: { id: Id<"supportTickets"> }) {
             {thread.map((m, i) => (
               <li key={i} className={cn("rounded-xl border p-4", m.by === "admin" ? "border-emerald-200 bg-emerald-50/50 sm:ml-10" : "bg-white sm:mr-10")}>
                 <div className="mb-2 flex justify-between gap-3 text-xs text-muted-foreground">
-                  <span className="font-medium text-navy-900">{m.by === "admin" ? `EscrowShield (${m.author})` : m.author}</span>
+                  <span className="font-medium text-navy-900">{m.by === "admin" ? `Es-crow (${m.author})` : m.author}</span>
                   <time>{fmtDateTime(m.at)}</time>
                 </div>
                 <p className="text-sm whitespace-pre-wrap text-navy-900">{m.body}</p>

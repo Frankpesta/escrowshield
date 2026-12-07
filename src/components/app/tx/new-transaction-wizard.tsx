@@ -29,6 +29,7 @@ type Form = {
   price: string; // USD as typed
   assetKey: string;
   deliveryWindowDays: number;
+  swapAssetKey: string;
   swapSymbol: string;
   swapNetwork: string;
   swapAmount: string;
@@ -45,6 +46,7 @@ const EMPTY: Form = {
   price: "",
   assetKey: "",
   deliveryWindowDays: 7,
+  swapAssetKey: "",
   swapSymbol: "",
   swapNetwork: "",
   swapAmount: "",
@@ -78,8 +80,12 @@ export function NewTransactionWizard() {
   const params = useSearchParams();
   const draftParam = params.get("draft") as Id<"transactions"> | null;
   const existing = useAuthedQuery(api.transactions.get, draftParam ? { id: draftParam } : "skip");
+  // Once this page has shown a real draft, keep the wizard mounted: sending it changes its status,
+  // and the wizard then shows its own "invite sent" screen.
+  const [openedDraft, setOpenedDraft] = useState<string | null>(null);
+  if (draftParam && existing?.status === "draft" && openedDraft !== draftParam) setOpenedDraft(draftParam);
   if (draftParam && existing === undefined) return <Skeleton className="h-[560px] w-full rounded-2xl" />;
-  if (draftParam && (!existing || existing.status !== "draft")) {
+  if (draftParam && openedDraft !== draftParam && (!existing || existing.status !== "draft")) {
     return <p className="text-muted-foreground">This draft no longer exists. <Link className="text-emerald-700 underline" href="/app/transactions/new">Start a new transaction</Link>.</p>;
   }
   const initial: Form = existing
@@ -92,6 +98,7 @@ export function NewTransactionWizard() {
         price: existing.terms.priceUsdCents ? String(existing.terms.priceUsdCents / 100) : "",
         assetKey: existing.terms.assetKey,
         deliveryWindowDays: existing.terms.deliveryWindowDays,
+        swapAssetKey: existing.terms.swapDetails?.assetKey ?? "",
         swapSymbol: existing.terms.swapDetails?.assetSymbol ?? "",
         swapNetwork: existing.terms.swapDetails?.network ?? "",
         swapAmount: existing.terms.swapDetails?.amount ?? "",
@@ -127,7 +134,7 @@ function Wizard({ initial, draftId: initialDraftId }: { initial: Form; draftId: 
   const set = <K extends keyof Form>(k: K, val: Form[K]) => setForm((f) => ({ ...f, [k]: val }));
 
   function payload() {
-    const swap = form.category === "crypto_swap" ? { assetSymbol: form.swapSymbol, network: form.swapNetwork, amount: form.swapAmount } : undefined;
+    const swap = form.category === "crypto_swap" ? { assetKey: form.swapAssetKey || undefined, assetSymbol: form.swapSymbol, network: form.swapNetwork, amount: form.swapAmount } : undefined;
     return {
       id: draftId.current ?? undefined,
       role: form.role,
@@ -140,7 +147,6 @@ function Wizard({ initial, draftId: initialDraftId }: { initial: Form; draftId: 
       swapDetails: swap,
       counterparty: form.counterparty,
       message: form.message,
-      swapReceivingAddress: form.swapReceivingAddress || undefined,
     };
   }
 
@@ -180,6 +186,7 @@ function Wizard({ initial, draftId: initialDraftId }: { initial: Form; draftId: 
       return err;
     }
     if (s === 2) {
+      if (form.category === "crypto_swap" && form.swapAssetKey && form.swapAssetKey === form.assetKey) return "The buyer pays with a different coin from the one the seller deposits.";
       if (!cents) return "Enter the price in USD.";
       if (!form.assetKey) return "Choose the crypto the buyer pays with.";
       if (asset && (cents < asset.minUsdCents || cents > asset.maxUsdCents)) {
@@ -188,9 +195,6 @@ function Wizard({ initial, draftId: initialDraftId }: { initial: Form; draftId: 
     }
     if (s === 3) {
       if (form.deliveryWindowDays < 1 || form.deliveryWindowDays > 60) return "The delivery window must be 1–60 days.";
-      if (form.role === "buyer" && form.category === "crypto_swap" && form.swapReceivingAddress.trim().length < 10) {
-        return `Enter the wallet where you'll receive the ${form.swapSymbol || "coin"}.`;
-      }
     }
     if (s === 4 && !agree) return "Please confirm the terms to send the invite.";
     return null;
@@ -261,7 +265,7 @@ function Wizard({ initial, draftId: initialDraftId }: { initial: Form; draftId: 
               {(
                 [
                   ["seller", Store, "I'm selling", "You deliver the item and get paid once the buyer accepts."],
-                  ["buyer", ShoppingCart, "I'm buying", "You pay EscrowShield; the seller is paid only after you accept."],
+                  ["buyer", ShoppingCart, "I'm buying", "You pay Es-crow; the seller is paid only after you accept."],
                 ] as const
               ).map(([r, Icon, title, body]) => (
                 <button
@@ -290,7 +294,7 @@ function Wizard({ initial, draftId: initialDraftId }: { initial: Form; draftId: 
               </div>
               <fieldset className="space-y-2">
                 <legend className="text-sm font-medium">Category</legend>
-                <p className="text-xs text-muted-foreground">EscrowShield is for digital products only. No physical goods or shipping.</p>
+                <p className="text-xs text-muted-foreground">Es-crow is for digital products only. No physical goods or shipping.</p>
                 <div className="grid gap-2 sm:grid-cols-2">
                   {(Object.keys(CATEGORY_LABELS) as Category[]).map((c) => {
                     const Icon = CATEGORY_ICONS[c];
@@ -323,12 +327,31 @@ function Wizard({ initial, draftId: initialDraftId }: { initial: Form; draftId: 
               </div>
               {form.category === "crypto_swap" && (
                 <div className="rounded-xl border bg-surface p-4">
-                  <p className="text-sm font-medium text-navy-900">What the seller sends</p>
-                  <p className="text-xs text-muted-foreground">The seller sends this directly to the buyer. The buyer&apos;s payment stays in escrow until it arrives.</p>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                    <TextField id="swapAmount" label="Amount" value={form.swapAmount} onChange={(v) => set("swapAmount", v)} placeholder="0.5" inputMode="decimal" />
-                    <TextField id="swapSymbol" label="Coin" value={form.swapSymbol} onChange={(v) => set("swapSymbol", v.toUpperCase())} placeholder="BTC" />
-                    <TextField id="swapNetwork" label="Network" value={form.swapNetwork} onChange={(v) => set("swapNetwork", v)} placeholder="Bitcoin" />
+                  <p className="text-sm font-medium text-navy-900">What the seller deposits</p>
+                  <p className="text-xs text-muted-foreground">
+                    Both sides pay into escrow: the buyer pays the price, the seller deposits this coin. Once our team has confirmed both, each side receives the other&apos;s in their Es-crow balance.
+                  </p>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+                    <TextField id="swapAmount" label="Amount" value={form.swapAmount} onChange={(v) => set("swapAmount", v.replace(/[^\d.]/g, ""))} placeholder="0.5" inputMode="decimal" />
+                    <div className="space-y-1.5">
+                      <Label htmlFor="swapAsset">Coin and network</Label>
+                      <select
+                        id="swapAsset"
+                        value={form.swapAssetKey}
+                        onChange={(e) => {
+                          const a = assets?.find((x) => x.key === e.target.value);
+                          setForm((f) => ({ ...f, swapAssetKey: e.target.value, swapSymbol: a?.symbol ?? "", swapNetwork: a?.network ?? "" }));
+                        }}
+                        className="h-11 w-full rounded-md border bg-white px-3 text-sm"
+                      >
+                        <option value="">Choose…</option>
+                        {(assets ?? []).map((a) => (
+                          <option key={a.key} value={a.key}>
+                            {a.symbol} · {networkShort(a.network)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                 </div>
               )}
@@ -374,7 +397,7 @@ function Wizard({ initial, draftId: initialDraftId }: { initial: Form; draftId: 
           {step === 3 && (
             <>
               <div className="space-y-1.5">
-                <Label htmlFor="days">Seller delivers within</Label>
+                <Label htmlFor="days">{form.category === "crypto_swap" ? "Seller deposits within" : "Seller delivers within"}</Label>
                 <div className="flex items-center gap-2">
                   <Input
                     id="days"
@@ -385,25 +408,14 @@ function Wizard({ initial, draftId: initialDraftId }: { initial: Form; draftId: 
                     value={form.deliveryWindowDays}
                     onChange={(e) => set("deliveryWindowDays", Math.max(0, Math.round(Number(e.target.value) || 0)))}
                   />
-                  <span className="text-sm text-muted-foreground">days after the payment is confirmed</span>
+                  <span className="text-sm text-muted-foreground">days after the buyer&apos;s payment is confirmed</span>
                 </div>
               </div>
               <p className="rounded-xl border bg-surface p-4 text-sm text-muted-foreground">
                 {form.role === "seller"
-                  ? "When the deal completes, your payment goes to your EscrowShield balance. You can withdraw it to your own wallet at any time."
-                  : "If the deal is refunded, the money goes back to your EscrowShield balance, ready to withdraw."}
+                  ? "When the deal completes, your payment goes to your Es-crow balance. You can withdraw it to your own wallet at any time."
+                  : "If the deal is refunded, the money goes back to your Es-crow balance, ready to withdraw."}
               </p>
-              {form.role === "buyer" && form.category === "crypto_swap" && (
-                <div className="rounded-xl border bg-surface p-4">
-                  <TextField
-                    id="swapRecv"
-                    label={`Your ${form.swapSymbol || "coin"} wallet on ${form.swapNetwork || "its network"} (the seller sends here)`}
-                    value={form.swapReceivingAddress}
-                    onChange={(v) => set("swapReceivingAddress", v.trim())}
-                    mono
-                  />
-                </div>
-              )}
             </>
           )}
 
@@ -487,7 +499,10 @@ function SummaryPanel({ form, cents, asset }: { form: Form; cents: number; asset
       ["Category", CATEGORY_LABELS[form.category]],
       ["Price", cents ? formatUsdCents(cents) : "—"],
       ["Paid in", asset ? `${asset.symbol} · ${networkShort(asset.network)}` : "—"],
-      ["Delivery", `${form.deliveryWindowDays} days`],
+      ...(form.category === "crypto_swap"
+        ? ([["Seller deposits", form.swapAssetKey ? `${form.swapAmount || "?"} ${form.swapSymbol} · ${networkShort(form.swapNetwork)}` : "—"]] as [string, string][])
+        : []),
+      [form.category === "crypto_swap" ? "Deposit within" : "Delivery", `${form.deliveryWindowDays} days`],
     ],
     [form, cents, asset],
   );

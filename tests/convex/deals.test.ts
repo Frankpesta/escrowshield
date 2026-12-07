@@ -27,7 +27,6 @@ const hash = (ch: string) => ch.repeat(64);
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-02T12:00:00Z"));
-  delete process.env.RESEND_API_KEY;
   delete process.env.DEV_ALLOW_PLACEHOLDER_ADDRESSES;
 });
 afterEach(() => vi.useRealTimers());
@@ -391,6 +390,7 @@ describe("KYC gate on every deal function", () => {
       "payments:refreshQuote": { txId: id },
       "payments:submit": { txId: id, txHash: hash("d") },
       "payments:submitTopup": { txId: id, txHash: hash("e") },
+      "payments:submitSwapDeposit": { txId: id, txHash: hash("c") },
       "deliveries:markDelivered": { txId: id, method: "other", notes: "notes", attachmentIds: [] },
       "deliveries:accept": { txId: id },
       "deliveries:openDispute": { txId: id, reason: "other", description: "x" },

@@ -25,6 +25,7 @@ export type TransitionName =
   | "submit_topup"
   | "deliver"
   | "accept_delivery"
+  | "swap_deposit_confirmed"
   | "dispute"
   | "hold"
   | "release_hold"
@@ -49,6 +50,8 @@ export const TRANSITIONS: Record<TransitionName, Rule> = {
   submit_topup: { from: ["underpaid"], to: "payment_submitted", actors: ["buyer"] },
   deliver: { from: ["funded"], to: "delivered", actors: ["seller"] },
   accept_delivery: { from: ["delivered"], to: "accepted", actors: ["buyer"] },
+  // Two-sided swap: once an admin has confirmed the seller's full deposit, the deal is ready to release.
+  swap_deposit_confirmed: { from: ["funded"], to: "accepted", actors: ["admin"] },
   dispute: { from: ["funded", "delivered", "accepted"], to: "disputed", actors: ["party"] },
   // "system": automatic hold when a high-risk flag is raised on a deal holding money.
   hold: { from: ["funded", "delivered", "accepted", "disputed"], to: "on_hold", actors: ["admin", "system"] },

@@ -50,7 +50,7 @@ export const USE_CASE_PAGES: UseCase[] = [
     scams: [
       { scam: "The seller takes payment and never transfers the domain.", protection: "The seller only gets paid after you confirm the domain is in your account." },
       { scam: "A domain is transferred, then pulled back with a chargeback.", protection: "Crypto payments can't be charged back, and the seller's payout is final once released." },
-      { scam: "A fake 'escrow' site sends you its own payment address.", protection: "Payment details only ever appear inside your EscrowShield dashboard." },
+      { scam: "A fake 'escrow' site sends you its own payment address.", protection: "Payment details only ever appear inside your Es-crow dashboard." },
     ],
     example: { title: "Example", body: "A $4,000 .com domain paid in USDT on Tron. The seller pushes the domain; the buyer accepts the next day." },
   },

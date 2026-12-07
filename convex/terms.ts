@@ -7,10 +7,10 @@ import { notifyUser } from "./lib/notify";
 import { assertNewDealsOpen, checkTerms, diffTerms, normalizeTerms, snapshotOf, termsV } from "./lib/terms";
 import { getSetting } from "./lib/settings";
 import { TX_LIMITS } from "./lib/txRules";
-import { assertDealWithinLimits, assertWithinPerDeal } from "./lib/tiers";
 import { checksAtLock } from "./lib/risk";
 import type { MutationCtx } from "./_generated/server";
 import { rateLimit } from "./lib/rateLimit";
+import { parseDecimal } from "./lib/money";
 
 const addressArgs = {
   /** Ignored since money model v3 (payouts go to in-app balances); kept for older clients. */
@@ -52,7 +52,6 @@ export const counter = mutation({
     const terms = normalizeTerms(a.terms);
     if (diffTerms(latest.snapshot, terms).length === 0) fail("INVALID", "Change at least one term, or accept the current ones.");
     const { fees } = await checkTerms(ctx, terms);
-    await assertWithinPerDeal(ctx, p.user, terms.priceUsdCents);
     const message = a.message?.trim().slice(0, TX_LIMITS.message.max) || undefined;
 
 
@@ -97,14 +96,21 @@ export const accept = mutation({
     assertMyTurn(p, latest.proposedBy);
     if (latest.version !== a.version) fail("TERMS_CHANGED", "The terms changed while you were reviewing. Please check the latest version.");
     const terms = snapshotOf(p.tx);
-    const { asset } = await checkTerms(ctx, terms);
+    const { asset, swapAsset } = await checkTerms(ctx, terms);
 
     const swap = swapPatch(p, terms.swapDetails, a.swapReceivingAddress);
-    if (terms.category === "crypto_swap" && !(swap.swapDetails?.buyerReceivingAddress && swap.swapDetails.buyerReceivingAddress.length >= 10)) {
-      fail("INVALID_ADDRESS", p.role === "buyer" ? "Enter the wallet where you'll receive the seller's crypto." : "The buyer still needs to add their receiving wallet.");
-    }
-
-    await assertDealWithinLimits(ctx, p.tx, p.user._id);
+    // Two-sided swap: the seller deposits the swap coin into escrow (after the buyer's payment is secured).
+    const sellerDeposit =
+      swapAsset && terms.swapDetails
+        ? {
+            assetKey: swapAsset.key,
+            receivingAddress: swapAsset.receivingAddress,
+            receivingMemo: swapAsset.receivingMemo,
+            amountDue: parseDecimal(terms.swapDetails.amount, swapAsset.decimals).toString(),
+            received: "0",
+            txHashes: [],
+          }
+        : undefined;
 
     const now = Date.now();
     const hours = await getSetting(ctx, "timers.paymentWindowHours");
@@ -113,6 +119,7 @@ export const accept = mutation({
       patch: {
         lockedAt: now,
         ...swap,
+        sellerDeposit,
         receivingAddress: asset.receivingAddress,
         receivingMemo: asset.receivingMemo,
         paymentDeadline: now + hours * 3_600_000,

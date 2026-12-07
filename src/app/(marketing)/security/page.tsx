@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { Eye, KeyRound, Lock, Mail, ScanSearch, ShieldAlert, UserCheck, Users } from "lucide-react";
 import { FadeUp } from "@/components/marketing/motion";
@@ -6,7 +7,7 @@ import { Callout, CtaBand, PageHero, Section, SectionHeading } from "@/component
 export const metadata: Metadata = {
   title: "Security and custody",
   description:
-    "How EscrowShield protects money in escrow: people approve every payout and withdrawal, every trader is verified, and every payment is reviewed.",
+    "How Es-crow protects money in escrow: people approve every payout and withdrawal, every trader is verified, and every payment is reviewed.",
   alternates: { canonical: "/security" },
 };
 
@@ -19,7 +20,7 @@ const PILLARS = [
   {
     icon: Lock,
     title: "Reviewed withdrawals",
-    body: "Completed deals and refunds go to your EscrowShield balance. Every withdrawal to your own wallet is checked by our team before it's sent, and you're emailed whenever a wallet is added to your account.",
+    body: "Completed deals and refunds go to your Es-crow balance. Every withdrawal to your own wallet is checked by our team before it's sent, and you're emailed whenever a wallet is added to your account.",
   },
   {
     icon: UserCheck,
@@ -49,7 +50,7 @@ export default function SecurityPage() {
       <PageHero
         eyebrow="Security"
         title="How we protect the money in escrow."
-        intro="Automation keeps the record. People decide when money moves. Here is exactly how EscrowShield keeps funds safe — and what we don't claim."
+        intro="Automation keeps the record. People decide when money moves. Here is exactly how Es-crow keeps funds safe — and what we don't claim."
         breadcrumbs={[{ href: "/security", label: "Security" }]}
       />
 
@@ -57,13 +58,13 @@ export default function SecurityPage() {
         <SectionHeading eyebrow="Custody" title="Where the money sits." />
         <div className="mt-6 max-w-3xl space-y-4 text-lg text-muted-foreground">
           <p>
-            When a buyer pays, the crypto goes to an EscrowShield company wallet for that coin and network. It stays there
+            When a buyer pays, the crypto goes to an Es-crow company wallet for that coin and network. It stays there
             until the deal completes. Every transaction keeps its own balance in our records, so we always know exactly whose
             funds are whose.
           </p>
           <p>
-            Payouts and refunds are sent manually by our team from those wallets, only to the address locked into the
-            transaction. [CUSTODY DETAILS: key storage and wallet practices to be supplied.]
+            Releases and refunds are decided by our team and credited to the user&apos;s Es-crow balance. Withdrawals are
+            reviewed and sent manually by our team, only to a wallet the user has saved to their account.
           </p>
         </div>
       </Section>
@@ -97,12 +98,15 @@ export default function SecurityPage() {
           <div id="disclosure" className="space-y-4">
             <SectionHeading eyebrow="Responsible disclosure" title="Found a security issue?" />
             <p className="text-muted-foreground">
-              We welcome reports from security researchers. Email <strong className="text-navy-900">[SECURITY CONTACT EMAIL]</strong>{" "}
-              with the details and steps to reproduce. Please give us reasonable time to fix the issue before sharing it, and
+              We welcome reports from security researchers. Send the details and steps to reproduce through our{" "}
+              <Link href="/contact" className="font-medium text-emerald-700 hover:underline">
+                contact page
+              </Link>{" "}
+              and choose &ldquo;Security issue&rdquo;. Please give us reasonable time to fix the issue before sharing it, and
               don&apos;t access other users&apos; data or disrupt the service while testing.
             </p>
-            <Callout title="Report a fake EscrowShield site">
-              If you see a site or message pretending to be EscrowShield, report it through our contact page so we can warn
+            <Callout title="Report a fake Es-crow site">
+              If you see a site or message pretending to be Es-crow, report it through our contact page so we can warn
               others and get it taken down.
             </Callout>
           </div>

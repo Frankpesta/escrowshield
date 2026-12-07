@@ -33,7 +33,6 @@ const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   ended: { icon: XCircle, tone: "bg-slate-100 text-slate-600" },
   chat: { icon: MessageSquare, tone: "bg-sky-50 text-sky-700" },
   wallets: { icon: Wallet, tone: "bg-navy-50 text-navy-700" },
-  tier: { icon: BadgeCheck, tone: "bg-emerald-50 text-emerald-700" },
   money: { icon: Banknote, tone: "bg-emerald-50 text-emerald-700" },
   disputes: { icon: Scale, tone: "bg-red-50 text-red-700" },
   account: { icon: BadgeCheck, tone: "bg-navy-50 text-navy-700" },

@@ -20,9 +20,9 @@ import { USE_CASE_PAGES } from "@/content/usecases";
 import { getFaq } from "@/lib/content";
 
 export const metadata: Metadata = {
-  title: { absolute: "EscrowShield — Buy or sell digital products safely with crypto escrow" },
+  title: { absolute: "Es-crow — Buy or sell digital products safely with crypto escrow" },
   description:
-    "EscrowShield holds the buyer's crypto until the seller delivers exactly what was agreed. Domains, digital goods, online businesses and P2P crypto swaps. Every payout approved by a person.",
+    "Es-crow holds the buyer's crypto until the seller delivers exactly what was agreed. Domains, digital goods, online businesses and P2P crypto swaps. Every payout approved by a person.",
   alternates: { canonical: "/" },
 };
 
@@ -35,8 +35,8 @@ const PROMISES = [
 
 const SECURITY = [
   { icon: Users, title: "People in the loop", body: "Every payout is checked against the payment, the delivery record and the chat before it's sent." },
-  { icon: UserCheck, title: "Verified traders", body: "Everyone on EscrowShield passes an identity check reviewed by our team before trading." },
-  { icon: Lock, title: "Every withdrawal checked", body: "Money lands in your EscrowShield balance. Each withdrawal to your wallet is reviewed by a person before it's sent." },
+  { icon: UserCheck, title: "Verified traders", body: "Everyone on Es-crow passes an identity check reviewed by our team before trading." },
+  { icon: Lock, title: "Every withdrawal checked", body: "Money lands in your Es-crow balance. Each withdrawal to your wallet is reviewed by a person before it's sent." },
   { icon: Eye, title: "One shared truth", body: "Both sides see the same live timeline: payment, delivery, acceptance and payout." },
 ];
 
@@ -49,7 +49,7 @@ export default async function HomePage() {
         data={{
           "@context": "https://schema.org",
           "@type": "Organization",
-          name: "EscrowShield",
+          name: "Es-crow",
           url: process.env.APP_URL ?? "http://localhost:3000",
           description: "Escrow for digital deals paid in crypto, with every payout approved by a person.",
         }}
@@ -59,14 +59,12 @@ export default async function HomePage() {
       <section className="bg-hero overflow-hidden text-white">
         <Container className="grid items-center gap-12 py-16 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:py-24">
           <div>
-            <p className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-sm text-emerald-200">
-              <BadgeCheck className="size-4" /> Every payout reviewed and approved by a real person
-            </p>
+            
             <h1 className="mt-6 text-4xl font-bold text-balance sm:text-5xl xl:text-6xl">
               Buy or sell anything digital. Pay in crypto. Never get scammed.
             </h1>
             <p className="mt-6 max-w-xl text-lg text-navy-100">
-              EscrowShield holds the buyer&apos;s crypto until the seller delivers exactly what was agreed. No trust
+              Es-crow holds the buyer&apos;s crypto until the seller delivers exactly what was agreed. No trust
               required between strangers. No chargebacks. No guesswork about where your money is.
             </p>
             <div className="mt-9 flex flex-wrap gap-3">
@@ -148,7 +146,7 @@ export default async function HomePage() {
 
       {/* 6. Comparison */}
       <Section>
-        <SectionHeading eyebrow="Why escrow" title="Why pay through EscrowShield instead of sending crypto directly?" />
+        <SectionHeading eyebrow="Why escrow" title="Why pay through Es-crow instead of sending crypto directly?" />
         <FadeUp className="mt-10">
           <ComparisonTable />
         </FadeUp>

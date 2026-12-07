@@ -5,11 +5,11 @@ import { RATE } from "../../convex/lib/rateLimit";
 import { ALERT_EMAILS_PER_HOUR } from "../../convex/lib/notify";
 import { expectCode, makeUser, setup, type T } from "./helpers";
 import { baseDraft, reportedPayment, world } from "./fixtures";
+import { sentEmails } from "./emailStub";
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-03T12:00:00Z"));
-  delete process.env.RESEND_API_KEY;
 });
 afterEach(() => vi.useRealTimers());
 
@@ -59,8 +59,6 @@ describe("rate limits", () => {
   it("caps deal invites per user per hour", async () => {
     const t = setup();
     const { seller } = await world(t);
-    // Raise the tier so the per-user volume limits don't trip first.
-    await t.run((ctx) => ctx.db.patch(seller.userId, { tier: 4, customLimits: { perTx: 1e7, held: 1e7, monthly: 1e8 } }));
     for (let i = 0; i < RATE.dealSend.max; i++) {
       const id = await seller.client.mutation(api.transactions.saveDraft, { ...baseDraft, counterparty: `x${i}@example.com` });
       await seller.client.mutation(api.transactions.send, { id });
@@ -86,7 +84,7 @@ describe("alert floods", () => {
       await t.mutation(api.support.createTicket, { name: "Spam", email: `s${i}@example.org`, topic: "Paying", message: "spam spam spam spam" });
     }
     await t.finishAllScheduledFunctions(vi.runAllTimers);
-    const mails = await t.run((ctx) => ctx.db.query("emailOutbox").collect());
+    const mails = sentEmails();
     expect(mails.filter((m) => m.subject.startsWith("[Admin] Support request")).length).toBe(ALERT_EMAILS_PER_HOUR);
     const feed = await admin.client.query(api.adminAlerts.feed, {});
     expect(feed.unread).toBe(n);

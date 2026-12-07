@@ -78,7 +78,7 @@ export function ContextPanel({ d }: { d: Detail }) {
         <PaymentPanel d={d} />
       ) : (
         <Panel icon={Hourglass} title="Waiting for the buyer's payment">
-          <p>Terms are locked. The buyer pays EscrowShield; we&apos;ll tell you as soon as the payment is confirmed. <strong>Don&apos;t deliver yet.</strong></p>
+          <p>Terms are locked. The buyer pays Es-crow; we&apos;ll tell you as soon as the payment is confirmed. <strong>Don&apos;t deliver yet.</strong></p>
           {d.paymentDeadline && (
             <p className="mt-2 text-muted-foreground">
               Payment window closes in <Countdown to={d.paymentDeadline} />.
@@ -115,19 +115,28 @@ export function ContextPanel({ d }: { d: Detail }) {
           <Panel tone="warning" icon={AlertTriangle} title="Cancelled after the delivery window">
             <p>
               {d.cancelRequest.byMe
-                ? "You cancelled because the delivery window ended. Our team will refund your payment to your EscrowShield balance."
+                ? "You cancelled because the delivery window ended. Our team will refund your payment to your Es-crow balance."
                 : "The buyer cancelled because your delivery window ended. Our team will refund the buyer, so you can no longer deliver."}
             </p>
           </Panel>
         );
       }
+      if (d.terms.category === "crypto_swap") return d.role === "seller" ? <SwapDepositPanel d={d} /> : <BuyerSwapFunded d={d} />;
       return d.role === "seller" ? <DeliveryForm d={d} /> : <BuyerFunded d={d} />;
     case "delivered":
       return <DeliveredPanel d={d} />;
     case "accepted":
       return (
-        <Panel tone="success" icon={CheckCircle2} title="Accepted. EscrowShield is processing the payout">
-          <p>{d.role === "seller" ? "Our team will release your payment to your EscrowShield balance. You'll get an email, and you can withdraw it straight away." : "Thanks for confirming. The seller will be paid by our team."}</p>
+        <Panel tone="success" icon={CheckCircle2} title="Accepted. Es-crow is processing the payout">
+          <p>
+            {d.terms.category === "crypto_swap" && d.terms.swapDetails
+              ? d.role === "seller"
+                ? "Both deposits are confirmed. Our team will release the buyer's payment to your Es-crow balance."
+                : `Both deposits are confirmed. Our team will release the ${d.terms.swapDetails.amount} ${d.terms.swapDetails.assetSymbol} to your Es-crow balance.`
+              : d.role === "seller"
+                ? "Our team will release your payment to your Es-crow balance. You'll get an email, and you can withdraw it straight away."
+                : "Thanks for confirming. The seller will be paid by our team."}
+          </p>
         </Panel>
       );
     case "disputed":
@@ -199,23 +208,18 @@ function InvitePending({ d }: { d: Detail }) {
 }
 
 /** Money model v3: payouts and refunds go to the in-app balance, so only a swap buyer gives a wallet. */
-function AddressFields({ d, recv, setRecv }: { d: Detail; recv: string; setRecv: (v: string) => void }) {
-  if (!(d.role === "buyer" && d.terms.category === "crypto_swap")) {
-    return (
-      <p className="rounded-xl border bg-surface p-4 text-sm text-muted-foreground">
-        {d.role === "seller"
-          ? "When the deal completes, your payment goes to your EscrowShield balance, ready to withdraw."
-          : "If the deal is refunded, the money goes back to your EscrowShield balance."}
-      </p>
-    );
-  }
+function AddressFields({ d }: { d: Detail; recv: string; setRecv: (v: string) => void }) {
+  const swap = d.terms.category === "crypto_swap" && d.terms.swapDetails;
   return (
-    <div className="space-y-1 rounded-xl border bg-surface p-4">
-      <Label htmlFor="recv">
-        Your {d.terms.swapDetails?.assetSymbol} wallet on {d.terms.swapDetails?.network} (the seller sends here)
-      </Label>
-      <Input id="recv" className="font-mono text-sm" value={recv} onChange={(e) => setRecv(e.target.value.trim())} spellCheck={false} />
-    </div>
+    <p className="rounded-xl border bg-surface p-4 text-sm text-muted-foreground">
+      {swap
+        ? d.role === "seller"
+          ? `After the buyer's payment is secured, you deposit ${swap.amount} ${swap.assetSymbol} into escrow. Once both are confirmed, you receive the payment and the buyer receives your coins, each in your Es-crow balance.`
+          : `You pay first. The seller then deposits ${swap.amount} ${swap.assetSymbol} into escrow. Once both are confirmed, you receive the coins in your Es-crow balance.`
+        : d.role === "seller"
+          ? "When the deal completes, your payment goes to your Es-crow balance, ready to withdraw."
+          : "If the deal is refunded, the money goes back to your Es-crow balance."}
+    </p>
   );
 }
 
@@ -324,7 +328,7 @@ function PaymentPanel({ d }: { d: Detail }) {
   }
 
   return (
-    <Panel icon={ShieldCheck} title="Pay EscrowShield">
+    <Panel icon={ShieldCheck} title="Pay Es-crow">
       {info.isTestAddress && (
         <div role="alert" className="mb-4 rounded-lg border-2 border-red-400 bg-red-50 p-3 font-semibold text-red-800">
           TEST DEPLOYMENT: this asset has no real receiving address. Do not send any funds.
@@ -451,7 +455,7 @@ function TopupPanel({ d }: { d: Detail }) {
               </p>
             )}
           </div>
-          <p className="text-muted-foreground">If you can&apos;t top up, contact support and we&apos;ll refund what we received to your EscrowShield balance.</p>
+          <p className="text-muted-foreground">If you can&apos;t top up, contact support and we&apos;ll refund what we received to your Es-crow balance.</p>
         </div>
         {info.receivingAddress && <QR value={info.receivingAddress} />}
       </div>
@@ -473,16 +477,147 @@ function TopupPanel({ d }: { d: Detail }) {
   );
 }
 
+/** Two-sided swap, seller side: deposit the swap coin into escrow once the buyer's payment is secured. */
+function SwapDepositPanel({ d }: { d: Detail }) {
+  const txId = d.id as Id<"transactions">;
+  const info = useAuthedQuery(api.payments.info, { txId });
+  const submit = useMutation(api.payments.submitSwapDeposit);
+  const [hash, setHash] = useState("");
+  const [confirmNet, setConfirmNet] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!info) return <Skeleton className="h-80 w-full rounded-2xl" />;
+  const dep = info.sellerDeposit;
+  // Swaps agreed before two-sided deposits keep the old "send to the buyer" delivery.
+  if (!dep) return <DeliveryForm d={d} />;
+
+  if (dep.confirmed) {
+    return (
+      <Panel tone="success" icon={CheckCircle2} title="Your deposit is confirmed">
+        <p>Both sides are in escrow. Our team will release the swap shortly.</p>
+      </Panel>
+    );
+  }
+  if (dep.pendingTxHash) {
+    return (
+      <Panel icon={Clock} title="We're checking your deposit">
+        <p>
+          Our team is confirming your transfer on {dep.asset.network}. Transaction: <MonoValue value={dep.pendingTxHash} />
+        </p>
+      </Panel>
+    );
+  }
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await submit({ txId, txHash: hash });
+      toast.success("Thanks. We're checking your deposit.");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const partial = Number(dep.received) > 0;
+  return (
+    <Panel tone={partial ? "warning" : "default"} icon={partial ? AlertTriangle : ShieldCheck} title={partial ? "Send the rest of your deposit" : "Deposit your coins into escrow"}>
+      {dep.isTestAddress && (
+        <div role="alert" className="mb-4 rounded-lg border-2 border-red-400 bg-red-50 p-3 font-semibold text-red-800">
+          TEST DEPLOYMENT: this asset has no real receiving address. Do not send any funds.
+        </div>
+      )}
+      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="space-y-4">
+          <p>
+            The buyer&apos;s payment is secured. {partial ? `We've received ${dep.received} of the ${dep.amountDue} ${dep.asset.symbol} you agreed. Send the rest:` : "Now send exactly:"}
+          </p>
+          <div className="flex items-center gap-1">
+            <span className="font-mono text-2xl font-bold text-navy-900">
+              {dep.remaining} {dep.asset.symbol}
+            </span>
+            <CopyButton value={dep.remaining} label="Copy amount" />
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">To this Es-crow address on {dep.asset.network}</p>
+            {dep.receivingAddress && <MonoValue value={dep.receivingAddress} full className="font-semibold" />}
+            {dep.receivingMemo && (
+              <p className="mt-1 text-sm">
+                Memo / tag (required): <MonoValue value={dep.receivingMemo} full />
+              </p>
+            )}
+          </div>
+          {d.deliveryDeadline && (
+            <p className="text-muted-foreground">
+              Deposit within <Countdown to={d.deliveryDeadline} expiredText="the deadline has passed" />. If you don&apos;t, the buyer can cancel and be refunded.
+            </p>
+          )}
+        </div>
+        {dep.receivingAddress && <QR value={dep.receivingAddress} />}
+      </div>
+      <form onSubmit={onSubmit} className="mt-6 space-y-3 border-t pt-5">
+        <div className="space-y-1">
+          <Label htmlFor="dep-hash">Transaction hash (TXID)</Label>
+          <Input id="dep-hash" className="bg-white font-mono text-sm" value={hash} onChange={(e) => setHash(e.target.value.trim())} spellCheck={false} />
+        </div>
+        <label className="flex items-start gap-2">
+          <input type="checkbox" className="mt-1 size-4 accent-emerald-600" checked={confirmNet} onChange={(e) => setConfirmNet(e.target.checked)} />
+          <span>
+            I sent {dep.asset.symbol} on {dep.asset.network} to the address above.
+          </span>
+        </label>
+        <FormError message={error} />
+        <Button type="submit" disabled={!hash || !confirmNet || busy}>
+          {busy && <Loader2 className="size-4 animate-spin" />} I&apos;ve sent my deposit
+        </Button>
+      </form>
+    </Panel>
+  );
+}
+
+/** Two-sided swap, buyer side: the payment is secured; waiting for the seller's deposit. */
+function BuyerSwapFunded({ d }: { d: Detail }) {
+  const info = useAuthedQuery(api.payments.info, { txId: d.id as Id<"transactions"> });
+  const dep = info?.sellerDeposit;
+  if (info && !dep) return <BuyerFunded d={d} />;
+  return (
+    <Panel tone="success" icon={ShieldCheck} title="Your payment is secured">
+      {!dep ? (
+        <Skeleton className="h-6 w-2/3" />
+      ) : dep.confirmed ? (
+        <p>The seller&apos;s {dep.amountDue} {dep.asset.symbol} is in escrow too. Our team will release the swap shortly.</p>
+      ) : dep.pendingTxHash ? (
+        <p>The seller says they&apos;ve deposited the {dep.asset.symbol}. Our team is checking it.</p>
+      ) : (
+        <p>
+          Now the seller deposits {dep.amountDue} {dep.asset.symbol} into escrow
+          {Number(dep.received) > 0 ? ` (${dep.received} received so far)` : ""}. You&apos;ll be told as soon as it&apos;s confirmed.
+        </p>
+      )}
+      {d.deliveryDeadline && !dep?.confirmed && (
+        <p className="mt-2 text-muted-foreground">
+          The seller has <Countdown to={d.deliveryDeadline} expiredText="missed the deadline" /> to deposit ({fmtDateTime(d.deliveryDeadline)}).
+        </p>
+      )}
+      {d.cancelRequest && <p className="mt-2 font-medium">You cancelled because the seller didn&apos;t deposit in time. Our team will refund you to your Es-crow balance.</p>}
+    </Panel>
+  );
+}
+
 function BuyerFunded({ d }: { d: Detail }) {
   return (
     <Panel tone="success" icon={ShieldCheck} title="Payment secured">
-      <p>Your payment is held by EscrowShield. The seller has been told to deliver.</p>
+      <p>Your payment is held by Es-crow. The seller has been told to deliver.</p>
       {d.deliveryDeadline && (
         <p className="mt-2 text-muted-foreground">
           Delivery due in <Countdown to={d.deliveryDeadline} expiredText="overdue" /> ({fmtDateTime(d.deliveryDeadline)}).
         </p>
       )}
-      {d.cancelRequest && <p className="mt-2 font-medium">You cancelled because the delivery was late. Our team will refund you to your EscrowShield balance.</p>}
+      {d.cancelRequest && <p className="mt-2 font-medium">You cancelled because the delivery was late. Our team will refund you to your Es-crow balance.</p>}
     </Panel>
   );
 }
@@ -524,7 +659,7 @@ function DeliveryForm({ d }: { d: Detail }) {
   return (
     <Panel tone="success" icon={ShieldCheck} title="Payment secured: deliver now">
       <p>
-        The buyer&apos;s payment is held by EscrowShield. Deliver as agreed{d.deliveryDeadline && <> within <Countdown to={d.deliveryDeadline} expiredText="(overdue)" /></>}, then record it here.
+        The buyer&apos;s payment is held by Es-crow. Deliver as agreed{d.deliveryDeadline && <> within <Countdown to={d.deliveryDeadline} expiredText="(overdue)" /></>}, then record it here.
       </p>
       {swap && d.swapReceivingAddress && (
         <div className="mt-3 rounded-lg border bg-surface p-3">

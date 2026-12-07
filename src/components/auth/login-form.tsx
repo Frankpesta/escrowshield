@@ -34,8 +34,11 @@ export function LoginForm({ kind = "user" }: { kind?: "user" | "admin" }) {
       setTurnstileToken(null);
       return;
     }
+    // A full page load (not a client-side navigation): it can't reuse a dashboard that the
+    // router kept in memory from before, still holding a "signed out" state.
     if (kind === "admin") {
-      router.replace("/admin");
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- deliberate full load, see above
+      window.location.assign("/admin");
       return;
     }
     if (r.emailVerified === false) {
@@ -43,7 +46,7 @@ export function LoginForm({ kind = "user" }: { kind?: "user" | "admin" }) {
       router.replace(`/verify-email?email=${encodeURIComponent(email)}${params.get("next") ? `&next=${encodeURIComponent(safeNext(params.get("next")))}` : ""}`);
       return;
     }
-    router.replace(safeNext(params.get("next")));
+    window.location.assign(safeNext(params.get("next"))); // full load, as above
   }
 
   return (

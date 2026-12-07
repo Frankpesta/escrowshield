@@ -8,7 +8,6 @@ import { deliverAndAccept, hash, reportedPayment, SELLER_WALLET } from "./fixtur
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-04T12:00:00Z"));
-  delete process.env.RESEND_API_KEY;
 });
 afterEach(() => vi.useRealTimers());
 

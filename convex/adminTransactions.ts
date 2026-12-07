@@ -3,7 +3,7 @@ import { mutation, query } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { fail, requireAdmin } from "./lib/auth";
 import { audit, requireReason } from "./lib/audit";
-import { assertNotOwnDeal, explorerAddress, explorerTx, loadAsset, loadTx, previewPlans, settleContext, settleKindsFor, settlementView, userBrief } from "./lib/adminView";
+import { assertNotOwnDeal, explorerAddress, explorerTx, loadAsset, loadTx, previewPlans, settleContext, settleKindsFor, viewSettlements, userBrief } from "./lib/adminView";
 import { formatUnits } from "./lib/money";
 import { notifyUser } from "./lib/notify";
 import { settlementsOf } from "./lib/settlementStore";
@@ -163,8 +163,8 @@ export const get = query({
         settleKinds: open.length ? [] : settleKindsFor(tx.status),
         cancelPrepared: open.length > 0 && open.every((s) => s.status === "pending"),
       },
-      preview: c && !open.length ? previewPlans(tx, c) : {},
-      settlements: await Promise.all(settlements.map(async (s) => ({ ...settlementView(s, asset), paidBy: await nameOf(s.paidBy), createdBy: await nameOf(s.createdBy) }))),
+      preview: c && !open.length ? await previewPlans(ctx, tx, c) : {},
+      settlements: await Promise.all((await viewSettlements(ctx, settlements)).map(async (s, i) => ({ ...s, paidBy: await nameOf(settlements[i]!.paidBy), createdBy: await nameOf(settlements[i]!.createdBy) }))),
       ledger: ledger.map((l) => ({ id: l._id, direction: l.direction, amount: formatUnits(l.amount, asset.decimals), refType: l.refType, refId: l.refId ?? null, note: l.note ?? null, at: l.at })),
       risks: risks.map((r) => ({ id: r._id, rule: r.rule, severity: r.severity, resolved: r.resolved, details: r.details ?? null, at: r.at })),
       disputeId: disputes.at(-1)?._id ?? null,

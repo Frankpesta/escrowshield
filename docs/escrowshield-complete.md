@@ -1,8 +1,8 @@
-# EscrowShield — Product & Build Documentation
+# Es-crow — Product & Build Documentation
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
-EscrowShield is a custodial crypto escrow platform: buyers and sellers trade anything legal, payment is in admin-enabled crypto only, and every payout or refund is approved manually by an admin. No KYC, no brokers, no smart contracts, custom authentication (no Clerk, no 2FA).
+Es-crow is a custodial crypto escrow platform: buyers and sellers trade anything legal, payment is in admin-enabled crypto only, and every payout or refund is approved manually by an admin. No KYC, no brokers, no smart contracts, custom authentication (no Clerk, no 2FA).
 
 ## Design guidance
 
@@ -37,11 +37,11 @@ Note: the designs still show a KYC badge, a Verification menu item and "KYC revi
 
 ---
 
-# EscrowShield — 1. Overview
+# Es-crow — 1. Overview
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
-EscrowShield is a custodial escrow platform. People can buy and sell any legal item or service, and every payment is made in crypto. The platform holds the buyer's crypto until the seller delivers. Every payout or refund is then approved by hand by an EscrowShield admin. This document is the full specification for building it. The canvas designs are a visual guide only; the build covers every page described here, not just the four designed screens.
+Es-crow is a custodial escrow platform. People can buy and sell any legal item or service, and every payment is made in crypto. The platform holds the buyer's crypto until the seller delivers. Every payout or refund is then approved by hand by an Es-crow admin. This document is the full specification for building it. The canvas designs are a visual guide only; the build covers every page described here, not just the four designed screens.
 
 ## Fixed scope decisions
 
@@ -77,9 +77,9 @@ EscrowShield is a custodial escrow platform. People can buy and sell any legal i
 
 ---
 
-# EscrowShield — 2. Product requirements
+# Es-crow — 2. Product requirements
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 v1 is successful when two strangers can complete a crypto-paid deal end to end, with funds held safely and payouts approved by an admin, and when it is built from these specs without guesswork.
 
@@ -97,7 +97,7 @@ v1 is successful when two strangers can complete a crypto-paid deal end to end, 
 | Buyer | Anyone paying for an item or service | Agree terms, pay in crypto, track delivery, inspect, accept or dispute |
 | Seller | Anyone selling an item or service | Create or accept terms, deliver, upload proof, get paid |
 | Visitor | Not signed in | Learn how it works, calculate fees, start a transaction |
-| Super admin | EscrowShield owner/staff | Everything: approve releases and refunds, decide disputes, manage wallets, assets, fees, users and site content |
+| Super admin | Es-crow owner/staff | Everything: approve releases and refunds, decide disputes, manage wallets, assets, fees, users and site content |
 
 One account can be a buyer in one transaction and a seller in another.
 
@@ -129,7 +129,7 @@ One account can be a buyer in one transaction and a seller in another.
 - Fiat payments or fiat payouts.
 - Public API for merchants (planned for v2).
 - Native mobile apps (the web app is responsive).
-- A marketplace listing or search for items. EscrowShield is not a store; deals are agreed elsewhere.
+- A marketplace listing or search for items. Es-crow is not a store; deals are agreed elsewhere.
 
 ## Business rules
 
@@ -149,9 +149,9 @@ One account can be a buyer in one transaction and a seller in another.
 
 ---
 
-# EscrowShield — 3. Transaction lifecycle
+# Es-crow — 3. Transaction lifecycle
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 A transaction moves through 18 statuses. Only an admin action can take it into Payout processing, Refund processing or Completed.
 
@@ -265,9 +265,9 @@ Reminders go out at 50% and 90% of each timer.
 
 ---
 
-# EscrowShield — 4. Public website
+# Es-crow — 4. Public website
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 The public site has over 40 routes. All of them share the landing page's design language: navy hero bands, emerald actions, Space Grotesk headings, Inter body and mono type for addresses. Every page is server-rendered for SEO, responsive from 360 px, and has its own title, meta description, Open Graph image and JSON-LD (Organization, FAQPage, BreadcrumbList where relevant).
 
@@ -299,7 +299,7 @@ The public site has over 40 routes. All of them share the landing page's design 
 | Help | `/disputes` | How disputes work |
 | Help | `/fraud-prevention` | Spotting scams, safe-trading tips |
 | Help | `/status` | Platform and network status (deposit delays by chain) |
-| Company | `/about` | About EscrowShield |
+| Company | `/about` | About Es-crow |
 | Company | `/contact` | Contact form and support channels |
 | Company | `/blog`, `/blog/[slug]` | Articles for SEO and education |
 | Legal | `/legal/terms` | Terms of service |
@@ -394,9 +394,9 @@ Each article has a title, updated date, body (rich text from the CMS), related a
 
 ---
 
-# EscrowShield — 5. User dashboard
+# Es-crow — 5. User dashboard
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 The dashboard lives at `/app` and has 11 screens, all built on the canvas's user-dashboard layout: a navy sidebar, a light content area, and real-time updates through Convex subscriptions. No page needs a refresh to show a new deposit, message or status. The design's "Verified · Level 2" badge and Verification menu item are removed; they are replaced by an account-limit indicator (§10).
 
@@ -445,7 +445,7 @@ Sidebar: New transaction (primary button), Overview, Transactions (badge = items
   - **Awaiting payment:** amount, deposit address with copy button and QR, network warning, countdown, live confirmation count, deposit history.
   - **Funded (seller view):** "Payment secured — deliver now"; mark shipped (carrier, tracking, ship date, files) or upload transfer proof.
   - **In delivery / inspection (buyer view):** delivery proof, tracking link, Confirm receipt, Accept, Open dispute; inspection countdown.
-  - **Accepted / payout processing:** "Accepted. EscrowShield is processing the payout"; then the payout tx hash with an explorer link.
+  - **Accepted / payout processing:** "Accepted. Es-crow is processing the payout"; then the payout tx hash with an explorer link.
   - **Disputed:** dispute summary, evidence list, submit evidence, admin messages, proposed outcome.
   - **Completed:** receipt summary, download receipt (PDF), rate counterparty.
 - Also on the page: agreed terms with version history; attachments; activity timeline (every event with a timestamp); chat (text, images, files; admin messages styled in emerald); parties card (usernames, member since, completed deals, rating); a cancel / help card that changes with status.
@@ -483,9 +483,9 @@ Sidebar: New transaction (primary button), Overview, Transactions (badge = items
 
 ---
 
-# EscrowShield — 6. Admin console
+# Es-crow — 6. Admin console
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 The admin console at `/admin` is where every fund movement is decided. It has 16 modules, a single admin role (super admin) and an append-only audit log. It is a separate route group with its own layout (the darker sidebar from the canvas). Access needs a super admin account and, if one is set, an IP allowlist.
 
@@ -577,11 +577,11 @@ There are no per-admin approval limits. More than one super admin account can ex
 
 ---
 
-# EscrowShield — 7. Technical architecture
+# Es-crow — 7. Technical architecture
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
-EscrowShield runs as one Next.js app on Vercel with Convex as the database and backend. A third-party custody/wallet provider handles keys, deposit addresses, deposit detection and payouts; the platform never holds private keys on its own servers.
+Es-crow runs as one Next.js app on Vercel with Convex as the database and backend. A third-party custody/wallet provider handles keys, deposit addresses, deposit detection and payouts; the platform never holds private keys on its own servers.
 
 ## Stack
 
@@ -648,9 +648,9 @@ Provider API keys, webhook secrets and the AML key live only in Convex environme
 
 ---
 
-# EscrowShield — 8. Data model
+# Es-crow — 8. Data model
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 The Convex schema has 32 tables (28 below plus 4 auth tables in 16-authentication). Crypto amounts are always stored as strings of integer base units (e.g. USDT with 6 decimals: `"9849000000"`) and handled with BigInt; display formatting happens only in the UI. Every table has Convex's `_id` and `_creationTime`; `updatedAt` is added where rows change.
 
@@ -712,9 +712,9 @@ The Convex schema has 32 tables (28 below plus 4 auth tables in 16-authenticatio
 
 ---
 
-# EscrowShield — 9. Backend functions, jobs and integrations
+# Es-crow — 9. Backend functions, jobs and integrations
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 All business logic lives in Convex functions grouped by module. Public functions check the caller's identity first (and admin status for admin functions); anything that moves state or money is an internal function that only other server functions can call.
 
@@ -813,11 +813,11 @@ Each must be confirmed against the chosen provider's documentation before Milest
 
 ---
 
-# EscrowShield — 10. Security, risk and AML controls
+# Es-crow — 10. Security, risk and AML controls
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
-With KYC removed, protection rests on three things: limits that grow with an account's proven history, screening of every incoming deposit, and a person approving every outgoing payment. Running without identity checks while holding other people's funds may conflict with crypto regulation where EscrowShield operates. This needs a lawyer's view before launch (§15).
+With KYC removed, protection rests on three things: limits that grow with an account's proven history, screening of every incoming deposit, and a person approving every outgoing payment. Running without identity checks while holding other people's funds may conflict with crypto regulation where Es-crow operates. This needs a lawyer's view before launch (§15).
 
 ## Account tiers (replace KYC levels)
 
@@ -848,7 +848,7 @@ Each rule writes a `riskEvents` row. High severity puts the transaction on hold 
 ## Account security
 
 - **Simple sign-in:** email and password only; no 2FA, no password re-entry for sensitive actions. Payout wallets are usable as soon as they are saved.
-- **Anti-phishing code:** chosen by the user, shown in every EscrowShield email.
+- **Anti-phishing code:** chosen by the user, shown in every Es-crow email.
 - **Password rules:** 10–128 characters, checked against the Have I Been Pwned breached list; Argon2id hashing (full detail in 16-authentication).
 
 ## Admin security
@@ -870,7 +870,7 @@ Each rule writes a `riskEvents` row. High severity puts the transaction on hold 
 
 ## Custody controls
 
-- Keys held by the custody provider (MPC or HSM-backed), never on EscrowShield servers.
+- Keys held by the custody provider (MPC or HSM-backed), never on Es-crow servers.
 - Provider-side policies where offered: withdrawal amount limits, destination rules, a separate API key with withdraw-only permission for the payout worker.
 - Hot wallet kept to the payouts expected over the next 24–48 h; the rest in cold or vault storage, moved by an admin-approved sweep.
 - Hourly reconciliation; a mismatch above dust levels pauses all payouts for that asset and alerts all admins.
@@ -878,15 +878,15 @@ Each rule writes a `riskEvents` row. High severity puts the transaction on hold 
 ## Incident response
 
 1. Kill switch in admin settings: pause all payouts, pause one asset, or put the site in read-only maintenance.
-2. Runbooks for: suspected compromised admin account; reconciliation mismatch; provider outage; chain halt or reorg; a phishing domain impersonating EscrowShield.
+2. Runbooks for: suspected compromised admin account; reconciliation mismatch; provider outage; chain halt or reorg; a phishing domain impersonating Es-crow.
 3. User communication via `/status`, an in-app banner and email.
 
 
 ---
 
-# EscrowShield — 11. Notifications and emails
+# Es-crow — 11. Notifications and emails
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 Every status change notifies the people it affects. In-app notifications are always on; email and Telegram follow user preferences, except security and money emails, which cannot be turned off.
 
@@ -939,9 +939,9 @@ Delivered in the admin console and to an admin email list; Telegram admin group 
 
 ---
 
-# EscrowShield — 12. Website copy deck
+# Es-crow — 12. Website copy deck
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 The copy is original and written in the spirit of Escrow.com. The voice is calm, plain and reassuring, and every claim is true of how the platform works. Bracketed items are facts the business must supply. No statistics, licences, awards or testimonials appear until they are real.
 
@@ -958,14 +958,14 @@ The copy is original and written in the spirit of Escrow.com. The voice is calm,
 | --- | --- |
 | Hero badge | Every payout reviewed and approved by a real person |
 | H1 | Buy or sell anything. Pay in crypto. Never get scammed. |
-| Sub | EscrowShield holds the buyer's crypto until the seller delivers exactly what was agreed. No trust required between strangers. No chargebacks. No guesswork about where your money is. |
+| Sub | Es-crow holds the buyer's crypto until the seller delivers exactly what was agreed. No trust required between strangers. No chargebacks. No guesswork about where your money is. |
 | CTAs | Start a transaction · See how it works |
 | Promise strip | Locked until delivery — the seller is only paid after you're satisfied. · Human-approved payouts — no release or refund happens automatically. · Borderless by default — trade across countries without bank delays. · No chargebacks — once released, a payment is final for both sides. |
 | How it works H2 | Five steps between a stranger and a safe deal. |
 | Preview H2 | Always know exactly where your money is. |
 | Preview body | Every transaction has a live timeline: deposit confirmations, delivery proof, inspection countdown and the moment our team approves your payout. Both sides see the same truth. |
 | Categories H2 | If it's legal, you can escrow it. |
-| Comparison H2 | Why pay through EscrowShield instead of sending crypto directly? |
+| Comparison H2 | Why pay through Es-crow instead of sending crypto directly? |
 | Security H2 | Built like a vault. Run by people. |
 | Security body | Automation watches the blockchain. Humans decide when money moves. That combination is what keeps your funds safe. |
 | Fees H2 | Simple, upfront pricing. |
@@ -975,9 +975,9 @@ The copy is original and written in the spirit of Escrow.com. The voice is calm,
 ## How it works page
 
 - **H1:** Escrow, explained in five steps.
-- **Intro:** When you buy from someone you don't know, one of you has to trust the other first. EscrowShield removes that risk. The buyer pays us, the seller delivers, and the money moves only when the deal is done.
+- **Intro:** When you buy from someone you don't know, one of you has to trust the other first. Es-crow removes that risk. The buyer pays us, the seller delivers, and the money moves only when the deal is done.
 - **Step 1 — Agree on terms.** Either side opens a transaction with the item, the price in crypto, the inspection period and who pays the fee. The other side accepts or suggests changes.
-- **Step 2 — Buyer pays EscrowShield.** The buyer sends crypto to an address made only for this transaction. We confirm it on the blockchain and tell the seller it's safe to deliver.
+- **Step 2 — Buyer pays Es-crow.** The buyer sends crypto to an address made only for this transaction. We confirm it on the blockchain and tell the seller it's safe to deliver.
 - **Step 3 — Seller delivers.** The seller ships the item or transfers it, then adds tracking or proof on the transaction page.
 - **Step 4 — Buyer inspects.** The buyer gets the agreed number of days to check everything. Happy? Accept. Not as described? Raise an issue and the funds stay locked.
 - **Step 5 — Seller gets paid.** A member of our team reviews the transaction and approves the payout. The crypto goes to the wallet the seller locked in at the start.
@@ -1027,12 +1027,12 @@ The copy is original and written in the spirit of Escrow.com. The voice is calm,
 10. Who pays the fee?
 11. What are network fees?
 12. Do I need to verify my identity? (No: just a verified email and a password. Limits grow as you complete deals.)
-13. What can't I sell on EscrowShield?
+13. What can't I sell on Es-crow?
 14. Can I pay in milestones?
 15. How do I know the other party is real? (Check their profile: member since, completed deals, rating.)
 16. Is my crypto safe while it's in escrow?
 17. How do I change my payout wallet?
-18. How do I report a scam or a fake EscrowShield site?
+18. How do I report a scam or a fake Es-crow site?
 
 ## Microcopy
 
@@ -1040,21 +1040,21 @@ The copy is original and written in the spirit of Escrow.com. The voice is calm,
 - **Funded (seller):** Payment secured. The buyer's crypto is locked in escrow. You can deliver now.
 - **Accepted:** Accepted. Our team is processing your payout. You'll get an email with the transaction hash when it's sent.
 - **On hold:** This transaction is on hold while our team reviews it. Funds are safe. We'll message you here.
-- **Never-pay-outside banner (chat):** EscrowShield will never ask you to pay anywhere other than this page.
+- **Never-pay-outside banner (chat):** Es-crow will never ask you to pay anywhere other than this page.
 
 
 ---
 
-# EscrowShield — 13. Legal and policy pages
+# Es-crow — 13. Legal and policy pages
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
-Six legal pages are needed before launch. The outlines below set their structure; final wording must come from a lawyer in the jurisdiction where the company is registered, because EscrowShield holds customer funds.
+Six legal pages are needed before launch. The outlines below set their structure; final wording must come from a lawyer in the jurisdiction where the company is registered, because Es-crow holds customer funds.
 
 | Page | Must cover |
 | --- | --- |
-| Terms of service | Who may use the service (18+, not in sanctioned countries); account rules and one account per person; the escrow service description; fees; user obligations; EscrowShield's role as a neutral holder; prohibited conduct; suspension and termination; limitation of liability; governing law [JURISDICTION]; changes to terms |
-| Escrow instructions | How funds are received, held and released; that each payout and refund is decided by EscrowShield staff; inspection and acceptance rules; dispute process and that EscrowShield's decision binds both parties within the platform; timers; what happens to unclaimed or unmatched funds; network-fee handling; irreversibility of blockchain transactions |
+| Terms of service | Who may use the service (18+, not in sanctioned countries); account rules and one account per person; the escrow service description; fees; user obligations; Es-crow's role as a neutral holder; prohibited conduct; suspension and termination; limitation of liability; governing law [JURISDICTION]; changes to terms |
+| Escrow instructions | How funds are received, held and released; that each payout and refund is decided by Es-crow staff; inspection and acceptance rules; dispute process and that Es-crow's decision binds both parties within the platform; timers; what happens to unclaimed or unmatched funds; network-fee handling; irreversibility of blockchain transactions |
 | Privacy policy | Data collected (email, username, IP, device, wallet addresses, transaction data, chat); purposes; processors (Convex, Vercel, Resend, custody provider, AML provider); retention periods; user rights; international transfers; contact. Written to meet Nigeria's NDPA and the GDPR where EU users are served |
 | AML and acceptable-use policy | Screening of incoming funds; holds and investigations; reporting obligations [per counsel]; right to refuse or reverse to source; prohibited sources of funds |
 | Prohibited items | Weapons and ammunition; drugs and paraphernalia; stolen or counterfeit goods; adult content; live animals; human remains; securities and investment contracts; gambling; hacked accounts and stolen data; anything illegal where either party is |
@@ -1065,9 +1065,9 @@ Plus a **dispute policy** page (`/disputes`) in plain language and a **responsib
 
 ---
 
-# EscrowShield — 14. Build plan, QA and acceptance
+# Es-crow — 14. Build plan, QA and acceptance
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 The build runs in 8 milestones, in order, each ending with a demo on staging. Money features run on testnet until Milestone 8 passes.
 
@@ -1137,14 +1137,14 @@ The build runs in 8 milestones, in order, each ending with a demo on staging. Mo
 
 ---
 
-# EscrowShield — 15. Open decisions
+# Es-crow — 15. Open decisions
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 Eight decisions block parts of the build; the first two must be settled before Milestone 3.
 
 - [ ] **Custody provider.** Compare Fireblocks, BitGo, Cobo and Tatum (or similar) on: assets and networks needed, deposit-address-per-transaction support, webhooks, withdrawal policies, testnet, pricing, and whether they will onboard a business that does no KYC on its end users.
-- [ ] **Legal review of the no-KYC model.** Confirm with counsel whether holding customer crypto without identity checks is allowed where EscrowShield is registered and where it serves users, and what licence (if any) is required. The answer may force KYC back in for some tiers or countries.
+- [ ] **Legal review of the no-KYC model.** Confirm with counsel whether holding customer crypto without identity checks is allowed where Es-crow is registered and where it serves users, and what licence (if any) is required. The answer may force KYC back in for some tiers or countries.
 - [ ] **AML screening provider** and the risk score above which deposits are held.
 - [ ] **Launch assets and networks.** Suggested: USDT (TRC20, BEP20), USDC (ERC20), BTC, ETH.
 - [ ] **Fee tiers, minimum fees and the recovery fee.** These fill the `[FEE]` placeholders on the site.
@@ -1163,11 +1163,11 @@ The canvas designs need a few small updates to match this spec:
 
 ---
 
-# EscrowShield — 16. Authentication (custom)
+# Es-crow — 16. Authentication (custom)
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
-EscrowShield uses its own authentication system: email + password, email verification and server-side sessions, with no hosted auth provider and no 2FA. All credentials and sessions live in Convex. Next.js route handlers handle the browser side: cookies, redirects and bot checks. The cryptography uses small, well-reviewed libraries rather than code written from scratch.
+Es-crow uses its own authentication system: email + password, email verification and server-side sessions, with no hosted auth provider and no 2FA. All credentials and sessions live in Convex. Next.js route handlers handle the browser side: cookies, redirects and bot checks. The cryptography uses small, well-reviewed libraries rather than code written from scratch.
 
 ## Design principles
 

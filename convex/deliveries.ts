@@ -38,6 +38,8 @@ export const markDelivered = mutation({
       fail("INVALID", "Describe what you delivered and how the buyer can check it (5–5,000 characters).");
     }
     const swap = p.tx.category === "crypto_swap";
+    // Two-sided swaps: the seller deposits into escrow instead of delivering to the buyer.
+    if (swap && p.tx.sellerDeposit) fail("INVALID", "In this swap, deposit your coins into escrow from the deal page. Our team confirms it, then releases both sides.");
     if (swap && a.method !== "crypto_sent") fail("INVALID", "For a crypto swap, deliver by sending the crypto and entering its transaction hash.");
     if (!swap && a.method === "crypto_sent") fail("INVALID", "Choose how you delivered the item.");
     let txHash: string | undefined;

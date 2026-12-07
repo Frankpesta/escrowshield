@@ -12,6 +12,8 @@ export const SETTLEMENT_LABEL: Record<string, string> = {
   refund: "Refunded to buyer",
   split_refund: "Split: refunded to buyer",
   overpay_refund: "Overpayment returned to buyer",
+  swap_delivery: "Swap coins delivered to buyer",
+  swap_return: "Swap coins returned to seller",
 };
 
 /** Rows shared by the on-screen receipt and the PDF, so both always say the same thing. */
@@ -46,11 +48,11 @@ export function receiptSections(r: Receipt) {
         ? r.settlements.flatMap((s) =>
             s.toBalance
               ? [
-                  [SETTLEMENT_LABEL[s.kind] ?? s.kind, `${s.amount} ${r.asset.symbol}`],
-                  ["  Credited to EscrowShield balance", date(s.paidAt)],
+                  [SETTLEMENT_LABEL[s.kind] ?? s.kind, `${s.amount} ${s.symbol}`],
+                  ["  Credited to Es-crow balance", date(s.paidAt)],
                 ]
               : [
-                  [SETTLEMENT_LABEL[s.kind] ?? s.kind, `${s.amount} ${r.asset.symbol}`],
+                  [SETTLEMENT_LABEL[s.kind] ?? s.kind, `${s.amount} ${s.symbol}`],
                   ...(s.destination ? [["  To your wallet", s.destination]] : []),
                   ["  Transaction", s.txHash ?? "—"],
                   ["  Sent", date(s.paidAt)],
@@ -75,8 +77,8 @@ export function receiptSections(r: Receipt) {
 export async function buildReceiptPdf(r: Receipt): Promise<Uint8Array> {
   const { PDFDocument, StandardFonts, rgb } = await import("pdf-lib");
   const doc = await PDFDocument.create();
-  doc.setTitle(`EscrowShield receipt ${r.ref}`);
-  doc.setAuthor("EscrowShield");
+  doc.setTitle(`Es-crow receipt ${r.ref}`);
+  doc.setAuthor("Es-crow");
   doc.setCreationDate(new Date(r.issuedAt));
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -96,7 +98,7 @@ export async function buildReceiptPdf(r: Receipt): Promise<Uint8Array> {
 
   const header = () => {
     page.drawRectangle({ x: 0, y: H - 70, width: W, height: 70, color: navy });
-    page.drawText("EscrowShield", { x: M, y: H - 44, size: 18, font: bold, color: rgb(1, 1, 1) });
+    page.drawText("Es-crow", { x: M, y: H - 44, size: 18, font: bold, color: rgb(1, 1, 1) });
     page.drawText("Transaction receipt", { x: W - M - font.widthOfTextAtSize("Transaction receipt", 11), y: H - 42, size: 11, font, color: rgb(0.65, 0.95, 0.82) });
     y = H - 100;
   };

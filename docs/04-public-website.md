@@ -1,6 +1,6 @@
-# EscrowShield — 4. Public website
+# Es-crow — 4. Public website
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 The public site has over 40 routes. All of them share the landing page's design language: navy hero bands, emerald actions, Space Grotesk headings, Inter body and mono type for addresses. Every page is server-rendered for SEO, responsive from 360 px, and has its own title, meta description, Open Graph image and JSON-LD (Organization, FAQPage, BreadcrumbList where relevant).
 
@@ -32,7 +32,7 @@ The public site has over 40 routes. All of them share the landing page's design 
 | Help | `/disputes` | How disputes work |
 | Help | `/fraud-prevention` | Spotting scams, safe-trading tips |
 | Help | `/status` | Platform and network status (deposit delays by chain) |
-| Company | `/about` | About EscrowShield |
+| Company | `/about` | About Es-crow |
 | Company | `/contact` | Contact form and support channels |
 | Company | `/blog`, `/blog/[slug]` | Articles for SEO and education |
 | Legal | `/legal/terms` | Terms of service |

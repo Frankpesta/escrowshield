@@ -71,7 +71,7 @@ export function TxList() {
     const blob = new Blob([[header.join(","), ...lines].join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `escrowshield-transactions-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `es-crow-transactions-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   }

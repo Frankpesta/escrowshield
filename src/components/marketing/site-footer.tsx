@@ -65,8 +65,8 @@ export function SiteFooter() {
           ))}
         </div>
         <div className="mt-14 flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-navy-400 sm:flex-row sm:justify-between">
-          <p>© {YEAR} [COMPANY LEGAL NAME]. [REGISTERED ADDRESS, JURISDICTION].</p>
-          <p>EscrowShield never asks you to pay outside your transaction page.</p>
+          <p>© {YEAR} Es-crow.</p>
+          <p>Es-crow never asks you to pay outside your transaction page.</p>
         </div>
       </div>
     </footer>

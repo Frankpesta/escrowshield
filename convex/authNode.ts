@@ -36,7 +36,7 @@ async function isBreached(password: string): Promise<boolean> {
   const suffix = sha1.slice(5);
   try {
     const res = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`, {
-      headers: { "Add-Padding": "true", "User-Agent": "escrowshield-auth" },
+      headers: { "Add-Padding": "true", "User-Agent": "es-crow-auth" },
       signal: AbortSignal.timeout(3000),
     });
     if (!res.ok) return false;

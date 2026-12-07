@@ -15,6 +15,7 @@ export default defineConfig({
           name: "convex",
           include: ["tests/convex/**/*.test.ts"],
           environment: "edge-runtime",
+          setupFiles: ["tests/convex/emailStub.ts"],
           server: { deps: { inline: ["convex-test"] } },
         },
       },

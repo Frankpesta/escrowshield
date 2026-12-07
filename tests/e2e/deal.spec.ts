@@ -70,7 +70,7 @@ test("a deal runs end to end to accepted", async ({ browser }) => {
   await b.getByRole("button", { name: "Accept terms" }).click();
 
   // ── Buyer pays: live quote, then "I've paid" with the tx hash ──
-  await expect(b.getByRole("heading", { name: "Pay EscrowShield" })).toBeVisible();
+  await expect(b.getByRole("heading", { name: "Pay Es-crow" })).toBeVisible();
   await expect(b.getByText(/\d+(\.\d+)? USDT/).first()).toBeVisible();
   await b.getByLabel("Transaction hash (TXID)").fill(PAYMENT_HASH);
   await b.getByRole("checkbox", { name: /I sent USDT/ }).check();
@@ -92,8 +92,8 @@ test("a deal runs end to end to accepted", async ({ browser }) => {
   await expect(b.getByRole("heading", { name: "The seller has delivered: check it" })).toBeVisible();
   await b.getByRole("button", { name: "Accept delivery" }).click();
   await b.getByRole("button", { name: "Yes, I received it as described" }).click();
-  await expect(b.getByRole("heading", { name: "Accepted. EscrowShield is processing the payout" })).toBeVisible();
-  await expect(s.getByRole("heading", { name: "Accepted. EscrowShield is processing the payout" })).toBeVisible();
+  await expect(b.getByRole("heading", { name: "Accepted. Es-crow is processing the payout" })).toBeVisible();
+  await expect(s.getByRole("heading", { name: "Accepted. Es-crow is processing the payout" })).toBeVisible();
 
   // Timeline recorded every step.
   for (const step of ["sent the invite", "joined the deal", "accepted the terms", "reported the payment", "marked the item as delivered", "accepted the delivery"]) {

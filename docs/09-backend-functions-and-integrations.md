@@ -1,6 +1,6 @@
-# EscrowShield — 9. Backend functions, jobs and integrations
+# Es-crow — 9. Backend functions, jobs and integrations
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 All business logic lives in Convex functions grouped by module. Public functions check the caller's identity first (and admin status for admin functions); anything that moves state or money is an internal function that only other server functions can call.
 

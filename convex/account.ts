@@ -20,7 +20,7 @@ import { rateLimit } from "./lib/rateLimit";
 
 export const PROFILE = { displayName: 50, bio: 280, usernameCooldown: 30 * TIME.DAY, avatarMax: 2 * 1024 * 1024 } as const;
 const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const RESERVED = new Set(["admin", "administrator", "escrowshield", "support", "help", "system", "root", "security", "staff", "moderator"]);
+const RESERVED = new Set(["admin", "administrator", "escrowshield", "escrow", "es_crow", "escrowapp", "support", "help", "system", "root", "security", "staff", "moderator"]);
 
 export const profile = query({
   args: {},
@@ -274,7 +274,7 @@ export const close = mutation({
     });
     const mail = emails.txUpdate(
       "Your account is closed",
-      "Your EscrowShield account was closed at your request. If this wasn't you, contact support straight away.",
+      "Your Es-crow account was closed at your request. If this wasn't you, contact support straight away.",
       `${process.env.APP_URL ?? "http://localhost:3000"}/contact`,
       user.antiPhishingCode,
     );

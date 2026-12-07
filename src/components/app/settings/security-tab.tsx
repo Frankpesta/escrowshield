@@ -156,7 +156,7 @@ function AntiPhishing({ code }: { code: string }) {
       <FormError message={error} />
       {code && (
         <div className="overflow-hidden rounded-lg border text-xs">
-          <div className="bg-navy-950 px-3 py-1.5 font-semibold text-white">EscrowShield</div>
+          <div className="bg-navy-950 px-3 py-1.5 font-semibold text-white">Es-crow</div>
           <div className="bg-navy-900 px-3 py-1.5 text-emerald-200">
             Your anti-phishing code: <strong className="font-mono">{code}</strong>
           </div>
@@ -264,7 +264,7 @@ export function SecurityTab({ justChanged }: { justChanged: string | null }) {
           </div>
         </div>
       </Section>
-      <Section title="Anti-phishing code" description="A word or phrase we print at the top of every email, so you can tell real EscrowShield emails from fakes.">
+      <Section title="Anti-phishing code" description="A word or phrase we print at the top of every email, so you can tell real Es-crow emails from fakes.">
         <AntiPhishing key={p.antiPhishingCode} code={p.antiPhishingCode} />
       </Section>
       <Sessions />

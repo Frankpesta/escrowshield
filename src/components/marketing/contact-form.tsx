@@ -17,6 +17,7 @@ export const SUPPORT_TOPICS = [
   "Identity verification",
   "My account",
   "Report a scam or fake site",
+  "Security issue",
   "Business enquiry",
   "Something else",
 ] as const;
@@ -71,7 +72,7 @@ export function ContactForm({
       <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-emerald-950" role="status">
         <CheckCircle2 className="size-6 text-emerald-600" />
         <p className="mt-3 font-heading text-lg font-semibold">Thanks — we&apos;ve got your message.</p>
-        <p className="mt-1 text-sm">We reply by email, usually within [RESPONSE TIME]. Keep an eye on your inbox and spam folder.</p>
+        <p className="mt-1 text-sm">We&apos;ll reply by email as soon as we can. Keep an eye on your inbox and spam folder.</p>
       </div>
     );
   }

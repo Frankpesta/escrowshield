@@ -1,6 +1,6 @@
-# EscrowShield — 8. Data model
+# Es-crow — 8. Data model
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 The Convex schema has 32 tables (28 below plus 4 auth tables in 16-authentication). Crypto amounts are always stored as strings of integer base units (e.g. USDT with 6 decimals: `"9849000000"`) and handled with BigInt; display formatting happens only in the UI. Every table has Convex's `_id` and `_creationTime`; `updatedAt` is added where rows change.
 

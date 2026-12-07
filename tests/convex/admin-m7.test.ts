@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../../convex/_generated/api";
 import { expectCode, makeUser, setup, type T } from "./helpers";
 import { baseDraft, reportedPayment, world } from "./fixtures";
+import { sentEmails } from "./emailStub";
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-03T12:00:00Z"));
-  delete process.env.RESEND_API_KEY;
 });
 afterEach(() => vi.useRealTimers());
 
@@ -109,7 +109,7 @@ describe("support", () => {
     await flush(t);
     const mine = await buyer.client.query(api.support.mine, {});
     expect(mine[0]).toMatchObject({ status: "pending", replies: [{ by: "admin" }] });
-    const mails = await t.run((ctx) => ctx.db.query("emailOutbox").collect());
+    const mails = sentEmails();
     expect(mails.some((m) => m.to === "bob@example.com" && m.subject === "Re: Paying")).toBe(true);
 
     await buyer.client.mutation(api.support.reply, { id: ticket.id, body: "Thanks, done." });

@@ -24,9 +24,9 @@ const ASSETS = [
 const FEE_TIERS = [{ fromUsdCents: 0, toUsdCents: undefined, pctBps: 500, minFeeUsdCents: 0 }];
 
 const FAQ: [string, string, string][] = [
-  ["what-is-escrow", "What is escrow?", "Escrow means a neutral party holds the payment until both sides have done what they agreed. On EscrowShield, the buyer pays us in crypto, the seller delivers, and our team releases the payment once the buyer accepts."],
+  ["what-is-escrow", "What is escrow?", "Escrow means a neutral party holds the payment until both sides have done what they agreed. On Es-crow, the buyer pays us in crypto, the seller delivers, and our team releases the payment once the buyer accepts."],
   ["which-crypto", "Which cryptocurrencies can I pay with?", "You can pay with any asset and network listed on our Supported crypto page. Always send the exact coin on the exact network shown on your payment page."],
-  ["who-releases", "Who releases the money to the seller?", "A member of the EscrowShield team. No payout or refund ever happens automatically: every one is checked and sent by a person."],
+  ["who-releases", "Who releases the money to the seller?", "A member of the Es-crow team. No payout or refund ever happens automatically: every one is checked and sent by a person."],
   ["payout-time", "How long do payouts take after acceptance?", "Our team reviews accepted transactions during staffed hours. You'll get an email with the transaction hash when your payout is sent."],
   ["not-as-described", "What if the item is not as described?", "Don't accept the delivery. Open a dispute from your transaction page with your evidence. The funds stay locked while our team reviews both sides."],
   ["seller-never-delivers", "What happens if the seller never delivers?", "If the delivery window passes without delivery, you can cancel and the payment is refunded to the refund address you set when you agreed the terms."],
@@ -35,11 +35,11 @@ const FAQ: [string, string, string][] = [
   ["cancel", "Can I cancel a transaction?", "Either side can cancel before payment. After payment, cancelling needs both sides to agree, and the refund is approved by our team."],
   ["network-fees", "What are network fees?", "Blockchains charge a small fee to move crypto. Payout network fees are deducted from the amount sent."],
   ["identity", "Do I need to verify my identity?", "Yes. To keep the platform safe, every user completes a one-time identity check (government ID and proof of address) reviewed by our team before trading."],
-  ["prohibited", "What can't I sell on EscrowShield?", "EscrowShield is for digital products only: domains and websites, digital goods, online businesses and peer-to-peer crypto swaps. Anything illegal, stolen or hacked is prohibited."],
+  ["prohibited", "What can't I sell on Es-crow?", "Es-crow is for digital products only: domains and websites, digital goods, online businesses and peer-to-peer crypto swaps. Anything illegal, stolen or hacked is prohibited."],
   ["other-party-real", "How do I know the other party is real?", "Every trader has passed identity verification. You can also check their profile: member since, completed deals and rating."],
-  ["safe-in-escrow", "Is my crypto safe while it's in escrow?", "Your payment is held by EscrowShield and is only released after the buyer accepts, or after our team decides a dispute."],
+  ["safe-in-escrow", "Is my crypto safe while it's in escrow?", "Your payment is held by Es-crow and is only released after the buyer accepts, or after our team decides a dispute."],
   ["change-wallet", "How do I change my payout wallet?", "Your payout address is locked into each transaction when terms are agreed. You can save new wallets for future deals in Payout wallets."],
-  ["report-scam", "How do I report a scam or a fake EscrowShield site?", "Contact support with the details. Never send crypto to an address you received by email or chat: only use the payment page in your dashboard."],
+  ["report-scam", "How do I report a scam or a fake Es-crow site?", "Contact support with the details. Never send crypto to an address you received by email or chat: only use the payment page in your dashboard."],
 ];
 
 export const all = internalMutation({
@@ -156,7 +156,7 @@ async function hideFeeContent(ctx: MutationCtx, now: number) {
     if (row && row.status === "published") await ctx.db.patch(row._id, { status: "draft", updatedAt: now });
   }
   const cat = await item("help_category", "fees");
-  if (cat && cat.body === "What EscrowShield charges and who pays.") {
+  if (cat && cat.body === "What Es-crow charges and who pays.") {
     await ctx.db.patch(cat._id, { title: "Network fees", body: "Blockchain network fees on payments, payouts and refunds.", updatedAt: now });
   }
   const guide = await item("help_article", "how-a-deal-works");
@@ -192,15 +192,15 @@ export const flatFee = internalMutation({
 const BALANCE_COPY: [string, string][] = [
   [
     "5. **The seller is paid.** A member of our team reviews the deal and sends the payout to the wallet the seller locked in at the start.",
-    "5. **The seller is paid.** A member of our team reviews the deal and releases the payment to the seller's EscrowShield balance, ready to withdraw."
+    "5. **The seller is paid.** A member of our team reviews the deal and releases the payment to the seller's Es-crow balance, ready to withdraw."
   ],
   [
-    "A member of our team checks the payment, the delivery record and the chat, then sends your payout. Releases are reviewed [REVIEW TIME].\n\nYou'll get an email and a notification with the **transaction hash** as soon as the payout is sent, so you can follow it on the blockchain.\n\n## Where does the payout go?\n\nTo the payout address you locked into this transaction when you accepted the terms. It can't be changed during the deal, which protects you if your account is ever compromised.",
-    "A member of our team checks the payment, the delivery record and the chat, then releases your payment to your **EscrowShield balance**. Releases are reviewed [REVIEW TIME].\n\n## Getting it to your wallet\n\nFrom your **Balance** page, request a withdrawal to one of your saved wallets. Our team checks each withdrawal and sends it; you'll get an email with the **transaction hash** so you can follow it on the blockchain. The network fee is deducted from the amount sent."
+    "A member of our team checks the payment, the delivery record and the chat, then sends your payout. Releases are reviewed in the order they arrive.\n\nYou'll get an email and a notification with the **transaction hash** as soon as the payout is sent, so you can follow it on the blockchain.\n\n## Where does the payout go?\n\nTo the payout address you locked into this transaction when you accepted the terms. It can't be changed during the deal, which protects you if your account is ever compromised.",
+    "A member of our team checks the payment, the delivery record and the chat, then releases your payment to your **Es-crow balance**. Releases are reviewed in the order they arrive.\n\n## Getting it to your wallet\n\nFrom your **Balance** page, request a withdrawal to one of your saved wallets. Our team checks each withdrawal and sends it; you'll get an email with the **transaction hash** so you can follow it on the blockchain. The network fee is deducted from the amount sent."
   ],
   [
     "Refunds go to the refund address you locked in when you accepted the terms. Network fees for sending the refund are deducted from the amount sent.",
-    "Refunds go to your **EscrowShield balance**. From there you can withdraw them to one of your saved wallets; the network fee is deducted from the amount sent."
+    "Refunds go to your **Es-crow balance**. From there you can withdraw them to one of your saved wallets; the network fee is deducted from the amount sent."
   ],
   [
     "- Payouts and refunds also go out on the deal's network, so your payout or refund address must be on it too.",
@@ -230,6 +230,66 @@ export const balanceContent = internalMutation({
       for (const [from, to] of BALANCE_COPY) body = body.split(from).join(to);
       if (body !== row.body) {
         await ctx.db.patch(row._id, { body, updatedAt: Date.now() });
+        changed++;
+      }
+    }
+    return { changed };
+  },
+});
+
+/** No account tiers any more (2026-12-04): rewrite help text that described tier limits. */
+export const noTierContent = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const from = "Limits depend on the asset and on both accounts' tiers. Limits rise as you complete deals. Contact us for larger deals.";
+    const to = "There are no account limits. Each coin has a minimum and maximum deal size, shown when you choose how the buyer pays. Contact us for deals above that.";
+    let changed = 0;
+    for (const row of await ctx.db.query("contentItems").collect()) {
+      const body = row.body.split(from).join(to);
+      if (body !== row.body) {
+        await ctx.db.patch(row._id, { body, updatedAt: Date.now() });
+        changed++;
+      }
+    }
+    return { changed };
+  },
+});
+
+/** Placeholders removed (2026-12-04): fix stored help text; report any other bracketed placeholder left. */
+export const clearPlaceholders = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    let changed = 0;
+    const remaining: string[] = [];
+    for (const row of await ctx.db.query("contentItems").collect()) {
+      const body = row.body.split("Releases are reviewed [REVIEW TIME].").join("Releases are reviewed in the order they arrive.");
+      if (body !== row.body) {
+        await ctx.db.patch(row._id, { body, updatedAt: Date.now() });
+        changed++;
+      }
+      for (const m of body.match(/\[[A-Z][A-Z0-9 ,/:_-]{2,}\]/g) ?? []) remaining.push(`${row.slug}: ${m}`);
+    }
+    return { changed, remaining };
+  },
+});
+
+/** Brand renamed to "Es-crow" (2026-12-04): rewrite stored help, FAQ and banner text and the site banner. */
+export const renameBrand = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const fix = (s: string | undefined) => (s === undefined ? undefined : s.split("EscrowShield").join("Es-crow"));
+    let changed = 0;
+    for (const row of await ctx.db.query("contentItems").collect()) {
+      const next = { title: fix(row.title)!, body: fix(row.body)!, seoTitle: fix(row.seoTitle), seoDescription: fix(row.seoDescription) };
+      if (next.title !== row.title || next.body !== row.body || next.seoTitle !== row.seoTitle || next.seoDescription !== row.seoDescription) {
+        await ctx.db.patch(row._id, { ...next, updatedAt: Date.now() });
+        changed++;
+      }
+    }
+    for (const row of await ctx.db.query("settings").collect()) {
+      const json = JSON.stringify(row.value);
+      if (json?.includes("EscrowShield")) {
+        await ctx.db.patch(row._id, { value: JSON.parse(json.split("EscrowShield").join("Es-crow")) });
         changed++;
       }
     }

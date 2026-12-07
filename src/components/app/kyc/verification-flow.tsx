@@ -46,7 +46,7 @@ export function VerificationFlow() {
       <div>
         <h1 className="text-2xl font-bold text-navy-900">Identity verification</h1>
         <p className="mt-1 text-muted-foreground">
-          Every trader on EscrowShield is verified by our team before they can create, accept, pay for or get paid for a deal.
+          Every trader on Es-crow is verified by our team before they can create, accept, pay for or get paid for a deal.
         </p>
       </div>
       {!data.emailVerified ? (
@@ -59,8 +59,7 @@ export function VerificationFlow() {
       ) : data.kycStatus === "approved" ? (
         <StatusCard icon={BadgeCheck} tone="emerald" title="You're verified">
           <p>
-            Your identity was verified{data.latest?.reviewedAt ? ` on ${fmtDate(data.latest.reviewedAt)}` : ""}. Your account is
-            now Tier 1.
+            Your identity was verified{data.latest?.reviewedAt ? ` on ${fmtDate(data.latest.reviewedAt)}` : ""}. You can create and join deals of any size.
           </p>
           <Button asChild className="mt-4">
             <Link href="/app/transactions/new">Start a transaction</Link>
@@ -70,7 +69,7 @@ export function VerificationFlow() {
         <StatusCard icon={Clock} tone="navy" title="We're reviewing your documents">
           <p>
             You submitted your documents{data.latest ? ` on ${fmtDate(data.latest.submittedAt)}` : ""}. Our team checks every
-            submission by hand, usually within [REVIEW TIME]. We&apos;ll email you when it&apos;s done.
+            submission by hand. We&apos;ll email you when it&apos;s done.
           </p>
           <ul className="mt-4 space-y-1 text-sm">
             <li>• You can still browse your dashboard, settings and help centre.</li>

@@ -1,6 +1,6 @@
-# EscrowShield — 6. Admin console
+# Es-crow — 6. Admin console
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 The admin console at `/admin` is where every fund movement is decided. It has 16 modules, a single admin role (super admin) and an append-only audit log. It is a separate route group with its own layout (the darker sidebar from the canvas). Access needs a super admin account and, if one is set, an IP allowlist.
 

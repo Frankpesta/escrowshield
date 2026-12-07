@@ -22,7 +22,7 @@ export async function postAuth(action: string, body: Record<string, unknown>): P
     if (!res.ok && data.ok === undefined) return { ok: false, error: "Something went wrong. Please try again." };
     return data;
   } catch {
-    return { ok: false, error: "Can't reach EscrowShield. Check your connection and try again." };
+    return { ok: false, error: "Can't reach Es-crow. Check your connection and try again." };
   }
 }
 

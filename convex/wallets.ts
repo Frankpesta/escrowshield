@@ -77,7 +77,7 @@ export const add = mutation({
     if (!asset || !asset.enabled) fail("INVALID", "Choose a supported asset and network.");
     const address = a.address.trim();
     if (!isValidAddress(asset, address)) fail("INVALID_ADDRESS", `That isn't a valid ${asset.symbol} address on ${asset.network}.`);
-    if (address === asset.receivingAddress) fail("INVALID_ADDRESS", "Use your own wallet address, not EscrowShield's.");
+    if (address === asset.receivingAddress) fail("INVALID_ADDRESS", "Use your own wallet address, not Es-crow's.");
     const memo = a.memo?.trim() || undefined;
     if (memo && memo.length > 100) fail("INVALID_ADDRESS", "The memo/tag is too long.");
     if (asset.memoRequired && !memo) fail("INVALID_ADDRESS", `${asset.symbol} on ${asset.network} needs a memo/tag. Without it, funds can be lost.`);

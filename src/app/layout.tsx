@@ -11,11 +11,11 @@ const jetbrainsMono = JetBrains_Mono({ variable: "--font-jetbrains-mono", subset
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.APP_URL ?? "http://localhost:3000"),
   title: {
-    default: "EscrowShield — Buy and sell digital products safely with crypto",
-    template: "%s · EscrowShield",
+    default: "Es-crow — Buy and sell digital products safely with crypto",
+    template: "%s · Es-crow",
   },
   description:
-    "EscrowShield holds the buyer's crypto until the seller delivers. Every payout is reviewed and approved by a real person.",
+    "Es-crow holds the buyer's crypto until the seller delivers. Every payout is reviewed and approved by a real person.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

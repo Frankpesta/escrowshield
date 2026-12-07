@@ -1,4 +1,4 @@
-# EscrowShield — Security review (M8)
+# Es-crow — Security review (M8)
 
 Internal review before launch, 3 Dec 2026. It covers the code as of M7 plus the fixes below. It is **not** a substitute for the external penetration test (see `pentest-brief.md`).
 

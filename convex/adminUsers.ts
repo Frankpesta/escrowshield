@@ -5,7 +5,6 @@ import { fail, requireAdmin } from "./lib/auth";
 import { audit, requireReason } from "./lib/audit";
 import { notifyUser } from "./lib/notify";
 import { TERMINAL } from "./lib/transitions";
-import { limitsFor } from "./lib/tiers";
 
 /** Admin users module (spec §6, plan M7): search, full record, suspend/ban/reactivate, sign out everywhere. */
 
@@ -89,7 +88,6 @@ export const get = query({
     const history = await ctx.db.query("auditLog").withIndex("by_entity", (x) => x.eq("entityType", "user").eq("entityId", id)).order("desc").take(20);
     const actorNames = new Map<string, string>();
     for (const h of history) if (h.actorId && !actorNames.has(h.actorId)) actorNames.set(h.actorId, (await ctx.db.get(h.actorId))?.username ?? "?");
-    const tiers = await limitsFor(ctx, u);
     return {
       ...row(u),
       country: u.country ?? null,
@@ -97,8 +95,6 @@ export const get = query({
       riskScore: u.riskScore,
       ratingAvg: u.ratingAvg,
       ratingCount: u.ratingCount,
-      customLimits: u.customLimits ?? null,
-      limits: tiers,
       kycApprovedAt: u.kycApprovedAt ?? null,
       emailVerified: !!u.emailVerifiedAt,
       kyc: kycRows.map((k) => ({ id: k._id, status: k.status, legalName: k.legalName, submittedAt: k.submittedAt, rejectionReason: k.rejectionReason ?? null })),
@@ -123,7 +119,7 @@ export const get = query({
 });
 
 const STATUS_COPY = {
-  active: { title: "Your account is active again", body: "Our team lifted the restriction on your account. You can use EscrowShield as normal." },
+  active: { title: "Your account is active again", body: "Our team lifted the restriction on your account. You can use Es-crow as normal." },
   suspended: {
     title: "Your account is suspended",
     body: "Our team suspended your account while we review it. Deals in progress are protected and stay in escrow. Contact support if you have questions.",

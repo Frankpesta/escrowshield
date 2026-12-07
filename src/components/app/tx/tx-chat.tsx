@@ -54,7 +54,7 @@ export function TxChat({ txId, otherName }: { txId: Id<"transactions">; otherNam
     <section className="flex flex-col rounded-2xl border bg-white">
       <header className="border-b px-5 py-3">
         <h2 className="font-semibold text-navy-900">Messages</h2>
-        <p className="text-xs text-muted-foreground">Visible to you, @{otherName} and the EscrowShield team. Keep all deal talk here.</p>
+        <p className="text-xs text-muted-foreground">Visible to you, @{otherName} and the Es-crow team. Keep all deal talk here.</p>
       </header>
       <div className="max-h-[420px] min-h-40 space-y-3 overflow-y-auto px-5 py-4" aria-live="polite">
         {msgs === undefined ? (
@@ -70,7 +70,7 @@ export function TxChat({ txId, otherName }: { txId: Id<"transactions">; otherNam
                   m.from === "me" ? "bg-navy-900 text-white" : m.from === "admin" ? "border border-emerald-300 bg-emerald-50 text-emerald-950" : "bg-surface text-slate-800",
                 )}
               >
-                {m.from === "admin" && <p className="mb-1 text-xs font-semibold text-emerald-800">EscrowShield team</p>}
+                {m.from === "admin" && <p className="mb-1 text-xs font-semibold text-emerald-800">Es-crow team</p>}
                 {m.body && <p className="whitespace-pre-wrap break-words">{m.body}</p>}
                 {m.files.map((f) => (
                   <a key={f.id} href={f.url ?? "#"} target="_blank" rel="noreferrer" className="mt-1 flex items-center gap-1 text-xs underline">

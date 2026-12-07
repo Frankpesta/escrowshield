@@ -69,7 +69,7 @@ export function validateTermsInput(t: {
   if (t.category === "crypto_swap") {
     const s = t.swapDetails;
     if (!s) return "Enter the crypto the seller will send.";
-    if (!/^[A-Za-z0-9]{2,10}$/.test(s.assetSymbol.trim())) return "Enter the symbol of the coin the seller sends (e.g. BTC).";
+    if (!/^[A-Za-z0-9]{2,10}$/.test(s.assetSymbol.trim())) return "Choose the coin the seller deposits.";
     if (s.network.trim().length < 2 || s.network.trim().length > 40) return "Enter the network the seller sends on.";
     if (!/^\d+(\.\d{1,18})?$/.test(s.amount.trim()) || Number(s.amount) <= 0) return "Enter the amount the seller sends.";
   } else if (t.swapDetails) {

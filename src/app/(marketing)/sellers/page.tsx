@@ -6,7 +6,7 @@ import { Callout, CtaBand, PageHero, Section } from "@/components/marketing/prim
 export const metadata: Metadata = {
   title: "Guide for sellers",
   description:
-    "How to sell digital products for crypto through EscrowShield: setting up a deal, waiting for secured payment, delivering with proof and getting paid.",
+    "How to sell digital products for crypto through Es-crow: setting up a deal, waiting for secured payment, delivering with proof and getting paid.",
   alternates: { canonical: "/sellers" },
 };
 
@@ -48,7 +48,7 @@ export default function SellersGuidePage() {
                     what you&apos;re selling as precisely as you can, and set a realistic delivery window.
                   </p>
                   <p>
-                    When the buyer accepts your delivery, our team releases the payment to your EscrowShield balance. You
+                    When the buyer accepts your delivery, our team releases the payment to your Es-crow balance. You
                     withdraw it to your own wallet whenever you like; every withdrawal is checked before it&apos;s sent.
                   </p>
                 </>
@@ -60,7 +60,7 @@ export default function SellersGuidePage() {
               title: "Wait for the payment to be secured",
               body: (
                 <p>
-                  The buyer pays EscrowShield, and our team confirms the payment on the blockchain. You&apos;ll get a
+                  The buyer pays Es-crow, and our team confirms the payment on the blockchain. You&apos;ll get a
                   notification and an email when the deal says <strong className="text-navy-900">Payment secured</strong>.
                   That&apos;s your signal to deliver.
                 </p>

@@ -1,6 +1,6 @@
-# EscrowShield — 5. User dashboard
+# Es-crow — 5. User dashboard
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 The dashboard lives at `/app` and has 11 screens, all built on the canvas's user-dashboard layout: a navy sidebar, a light content area, and real-time updates through Convex subscriptions. No page needs a refresh to show a new deposit, message or status. The design's "Verified · Level 2" badge and Verification menu item are removed; they are replaced by an account-limit indicator (§10).
 
@@ -49,7 +49,7 @@ Sidebar: New transaction (primary button), Overview, Transactions (badge = items
   - **Awaiting payment:** amount, deposit address with copy button and QR, network warning, countdown, live confirmation count, deposit history.
   - **Funded (seller view):** "Payment secured — deliver now"; mark shipped (carrier, tracking, ship date, files) or upload transfer proof.
   - **In delivery / inspection (buyer view):** delivery proof, tracking link, Confirm receipt, Accept, Open dispute; inspection countdown.
-  - **Accepted / payout processing:** "Accepted. EscrowShield is processing the payout"; then the payout tx hash with an explorer link.
+  - **Accepted / payout processing:** "Accepted. Es-crow is processing the payout"; then the payout tx hash with an explorer link.
   - **Disputed:** dispute summary, evidence list, submit evidence, admin messages, proposed outcome.
   - **Completed:** receipt summary, download receipt (PDF), rate counterparty.
 - Also on the page: agreed terms with version history; attachments; activity timeline (every event with a timestamp); chat (text, images, files; admin messages styled in emerald); parties card (usernames, member since, completed deals, rating); a cancel / help card that changes with status.

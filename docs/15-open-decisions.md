@@ -1,11 +1,11 @@
-# EscrowShield — 15. Open decisions
+# Es-crow — 15. Open decisions
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 Eight decisions block parts of the build; the first two must be settled before Milestone 3.
 
 - [ ] **Custody provider.** Compare Fireblocks, BitGo, Cobo and Tatum (or similar) on: assets and networks needed, deposit-address-per-transaction support, webhooks, withdrawal policies, testnet, pricing, and whether they will onboard a business that does no KYC on its end users.
-- [ ] **Legal review of the no-KYC model.** Confirm with counsel whether holding customer crypto without identity checks is allowed where EscrowShield is registered and where it serves users, and what licence (if any) is required. The answer may force KYC back in for some tiers or countries.
+- [ ] **Legal review of the no-KYC model.** Confirm with counsel whether holding customer crypto without identity checks is allowed where Es-crow is registered and where it serves users, and what licence (if any) is required. The answer may force KYC back in for some tiers or countries.
 - [ ] **AML screening provider** and the risk score above which deposits are held.
 - [ ] **Launch assets and networks.** Suggested: USDT (TRC20, BEP20), USDC (ERC20), BTC, ETH.
 - [ ] **Fee tiers, minimum fees and the recovery fee.** These fill the `[FEE]` placeholders on the site.

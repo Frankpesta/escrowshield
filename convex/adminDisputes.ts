@@ -3,7 +3,7 @@ import { mutation, query } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import { fail, requireAdmin } from "./lib/auth";
 import { audit, requireReason } from "./lib/audit";
-import { assertNotOwnDeal, loadAsset, loadTx, previewPlans, settleContext, settlementView, userBrief } from "./lib/adminView";
+import { assertNotOwnDeal, loadAsset, loadTx, previewPlans, settleContext, viewSettlements, userBrief } from "./lib/adminView";
 import { notifyUser } from "./lib/notify";
 import { prepareSettlement, settlementsOf } from "./lib/settlementStore";
 import { logEvent } from "./lib/transitions";
@@ -136,8 +136,8 @@ export const get = query({
       messages: await Promise.all(
         messages.reverse().map(async (m) => ({ id: m._id, side: m.senderType === "admin" ? "admin" : m.senderType === "system" ? "system" : sideOf(m.senderId), by: await nameOf(m.senderId), body: m.body, files: await files(m.attachmentIds), at: m.at })),
       ),
-      preview: c && !settlements.length && tx.status === "disputed" ? previewPlans(tx, c) : {},
-      settlements: settlements.map((s) => settlementView(s, asset)),
+      preview: c && !settlements.length && tx.status === "disputed" ? await previewPlans(ctx, tx, c) : {},
+      settlements: await viewSettlements(ctx, settlements),
       canDecide: tx.status === "disputed" && !settlements.length && hasMoney,
     };
   },
@@ -169,7 +169,7 @@ export const requestInfo = mutation({
   },
 });
 
-/** Post a message into the deal chat as the EscrowShield team (both parties see it). */
+/** Post a message into the deal chat as the Es-crow team (both parties see it). */
 export const message = mutation({
   args: { txId: v.id("transactions"), body: v.string() },
   handler: async (ctx, a) => {
@@ -181,7 +181,7 @@ export const message = mutation({
     await ctx.db.insert("messages", { txId: tx._id, senderId: admin.user._id, senderType: "admin", body, attachmentIds: [], readBy: [admin.user._id], at: Date.now() });
     await audit(ctx, admin, { action: "tx.message", entityType: "transaction", entityId: tx._id, after: { body } });
     for (const id of [tx.buyerId, tx.sellerId]) {
-      await notifyUser(ctx, id, { type: "admin_message", title: `Message from EscrowShield: ${tx.title}`, body: body.slice(0, 140), txId: tx._id });
+      await notifyUser(ctx, id, { type: "admin_message", title: `Message from Es-crow: ${tx.title}`, body: body.slice(0, 140), txId: tx._id });
     }
   },
 });

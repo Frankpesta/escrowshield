@@ -70,7 +70,7 @@ export const history = query({
     };
     const withdrawals = await ctx.db.query("withdrawals").withIndex("by_user", (q) => q.eq("userId", user._id)).order("desc").take(50);
     const entries = (await ctx.db.query("balanceEntries").withIndex("by_user_at", (q) => q.eq("userId", user._id)).order("desc").take(100)).filter(
-      (e) => e.kind === "deal_payout" || e.kind === "deal_refund" || e.kind === "overpay_refund",
+      (e) => ["deal_payout", "deal_refund", "overpay_refund", "swap_received", "swap_returned"].includes(e.kind),
     );
     const w = [];
     for (const x of withdrawals) {

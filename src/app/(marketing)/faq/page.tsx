@@ -7,7 +7,7 @@ import { getFaq } from "@/lib/content";
 export const metadata: Metadata = {
   title: "Frequently asked questions",
   description:
-    "Answers to common questions about EscrowShield: supported crypto, who releases funds, disputes, cancellations, fees, identity verification and safety.",
+    "Answers to common questions about Es-crow: supported crypto, who releases funds, disputes, cancellations, fees, identity verification and safety.",
   alternates: { canonical: "/faq" },
 };
 

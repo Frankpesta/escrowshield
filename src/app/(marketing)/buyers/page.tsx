@@ -6,7 +6,7 @@ import { Callout, CtaBand, PageHero, Section } from "@/components/marketing/prim
 export const metadata: Metadata = {
   title: "Guide for buyers",
   description:
-    "A step-by-step guide to buying digital products with crypto through EscrowShield: agreeing terms, paying safely, checking delivery and accepting.",
+    "A step-by-step guide to buying digital products with crypto through Es-crow: agreeing terms, paying safely, checking delivery and accepting.",
   alternates: { canonical: "/buyers" },
 };
 

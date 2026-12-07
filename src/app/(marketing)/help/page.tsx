@@ -7,7 +7,7 @@ import { getHelpCategories } from "@/lib/content";
 
 export const metadata: Metadata = {
   title: "Help centre",
-  description: "Answers about paying, delivering, disputes, payouts, wallets, identity verification and fees on EscrowShield.",
+  description: "Answers about paying, delivering, disputes, payouts, wallets, identity verification and fees on Es-crow.",
   alternates: { canonical: "/help" },
 };
 

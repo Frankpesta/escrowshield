@@ -261,7 +261,7 @@ function ApproveDialog({ open, onOpenChange, id, name }: { open: boolean; onOpen
           <li>• The name and date of birth match the details entered.</li>
           <li>• The proof of address is recent (3 months) and matches the name and address.</li>
         </ul>
-        <p className="text-sm text-muted-foreground">The user is granted Tier 1 and can start trading straight away.</p>
+        <p className="text-sm text-muted-foreground">The user can start trading straight away.</p>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel

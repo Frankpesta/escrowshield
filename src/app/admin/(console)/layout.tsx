@@ -3,7 +3,7 @@ import { ConvexAuthProvider } from "@/components/providers/convex-auth-provider"
 import { AdminShell } from "@/components/shell/admin-shell";
 
 export const metadata: Metadata = {
-  title: { default: "Admin", template: "%s · EscrowShield Admin" },
+  title: { default: "Admin", template: "%s · Es-crow Admin" },
   robots: { index: false, follow: false },
 };
 

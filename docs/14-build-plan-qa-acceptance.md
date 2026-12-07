@@ -1,6 +1,6 @@
-# EscrowShield — 14. Build plan, QA and acceptance
+# Es-crow — 14. Build plan, QA and acceptance
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 The build runs in 8 milestones, in order, each ending with a demo on staging. Money features run on testnet until Milestone 8 passes.
 

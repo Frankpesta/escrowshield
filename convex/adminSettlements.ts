@@ -4,7 +4,7 @@ import type { Doc } from "./_generated/dataModel";
 import { cancelPending, creditPrepared, prepareSettlement, settlementsOf } from "./lib/settlementStore";
 import { fail, requireAdmin } from "./lib/auth";
 import { audit, requireReason } from "./lib/audit";
-import { assertNotOwnDeal, loadAsset, loadTx, previewPlans, settleContext, settleKindsFor, settlementView, userBrief } from "./lib/adminView";
+import { assertNotOwnDeal, loadAsset, loadTx, previewPlans, settleContext, settleKindsFor, settlementView, viewSettlements, userBrief } from "./lib/adminView";
 import { formatUnits } from "./lib/money";
 import { logEvent } from "./lib/transitions";
 
@@ -22,6 +22,8 @@ const KIND_LABEL: Record<Kind, string> = {
   split_release: "Split: seller's share to balance",
   split_refund: "Split: buyer's share to balance",
   overpay_refund: "Overpayment back to buyer's balance",
+  swap_delivery: "Swap: seller's coins to buyer's balance",
+  swap_return: "Swap: seller's coins back to seller's balance",
 };
 
 async function queueRow(ctx: QueryCtx, tx: Doc<"transactions">) {
@@ -44,8 +46,8 @@ async function queueRow(ctx: QueryCtx, tx: Doc<"transactions">) {
     cancelRequest: tx.cancelRequest ? { at: tx.cancelRequest.at, reason: tx.cancelRequest.reason } : null,
     flags: tx.flags,
     kinds: settleKindsFor(tx.status),
-    preview: previewPlans(tx, c),
-    settlements: rows.map((s) => ({ ...settlementView(s, c.asset), label: KIND_LABEL[s.kind] })),
+    preview: await previewPlans(ctx, tx, c),
+    settlements: (await viewSettlements(ctx, rows)).map((s) => ({ ...s, label: KIND_LABEL[s.kind] })),
     waitingSince: tx.updatedAt,
   };
 }

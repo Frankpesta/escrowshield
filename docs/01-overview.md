@@ -1,8 +1,8 @@
-# EscrowShield — 1. Overview
+# Es-crow — 1. Overview
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
-EscrowShield is a custodial escrow platform. People can buy and sell any legal item or service, and every payment is made in crypto. The platform holds the buyer's crypto until the seller delivers. Every payout or refund is then approved by hand by an EscrowShield admin. This document is the full specification for building it. The canvas designs are a visual guide only; the build covers every page described here, not just the four designed screens.
+Es-crow is a custodial escrow platform. People can buy and sell any legal item or service, and every payment is made in crypto. The platform holds the buyer's crypto until the seller delivers. Every payout or refund is then approved by hand by an Es-crow admin. This document is the full specification for building it. The canvas designs are a visual guide only; the build covers every page described here, not just the four designed screens.
 
 ## Fixed scope decisions
 

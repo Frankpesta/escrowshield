@@ -54,7 +54,7 @@ export function parseKrakenTicker(body: unknown): PricePoint | null {
   return { usd, change24h: pctChange(usd, first?.o), source: "kraken" };
 }
 
-const HEADERS = { accept: "application/json", "user-agent": "EscrowShield/1.0 (price refresh)" };
+const HEADERS = { accept: "application/json", "user-agent": "Es-crow/1.0 (price refresh)" };
 
 async function getJson(url: string): Promise<unknown> {
   const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(8_000) });

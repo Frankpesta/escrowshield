@@ -1,4 +1,4 @@
-# EscrowShield — Implementation Plan (v2, revised after Q&A)
+# Es-crow — Implementation Plan (v2, revised after Q&A)
 
 Source spec: `docs/` 01–16. **This plan overrides the spec where they differ** (see §1).
 Status: **DRAFT v2 — awaiting final approval.**

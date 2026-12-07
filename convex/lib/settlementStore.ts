@@ -8,7 +8,6 @@ import { applyTransition, logEvent } from "./transitions";
 import { adjust } from "./balances";
 import { formatUnits } from "./money";
 import { notifyUser } from "./notify";
-import { promoteIfEligible } from "./tiers";
 
 /** Settlement rows of one deal (all statuses), in the order they were prepared. */
 export async function settlementsOf(ctx: QueryCtx, txId: Id<"transactions">) {
@@ -72,17 +71,36 @@ export async function prepareSettlement(
       rows.push({ kind: "split_refund", amount: plan.toBuyer, recipientId: buyer });
     }
     if (plan.overpayRefund > 0n) rows.push({ kind: "overpay_refund", amount: plan.overpayRefund, recipientId: buyer });
+
+    // Two-sided swap: the seller's deposit (a different coin) settles with the decision.
+    const dep = tx.sellerDeposit;
+    const depReceived = BigInt(dep?.received ?? "0");
+    const swapRows: { kind: Kind; amount: bigint; recipientId: Id<"users"> }[] = [];
+    if (dep && depReceived > 0n) {
+      if (a.kind === "split") fail("INVALID", "A swap can't be split once the seller's coins are in escrow. Release or refund it.");
+      if (a.kind === "release") {
+        if (!dep.confirmedAt) fail("INVALID_STATE", "The seller's deposit isn't confirmed yet.");
+        const due = BigInt(dep.amountDue);
+        swapRows.push({ kind: "swap_delivery", amount: due, recipientId: buyer });
+        if (depReceived > due) swapRows.push({ kind: "swap_return", amount: depReceived - due, recipientId: seller });
+      } else {
+        swapRows.push({ kind: "swap_return", amount: depReceived, recipientId: seller });
+      }
+    } else if (dep && a.kind === "release") {
+      fail("INVALID_STATE", "The seller hasn't deposited the swap coins yet.");
+    }
     const payable = rows.filter((r) => r.amount > 0n);
     if (!payable.length) fail("INVALID", "There's nothing to credit for this decision.");
 
     const now = Date.now();
     const ids: Id<"settlements">[] = [];
-    for (const r of payable) {
+    const all = [...payable.map((r) => ({ ...r, assetKey: c.asset.key })), ...swapRows.map((r) => ({ ...r, assetKey: dep!.assetKey }))];
+    for (const r of all) {
       ids.push(
         await ctx.db.insert("settlements", {
           kind: r.kind,
           txId: tx._id,
-          assetKey: c.asset.key,
+          assetKey: r.assetKey,
           amount: r.amount.toString(),
           recipientId: r.recipientId,
           reason,
@@ -93,7 +111,7 @@ export async function prepareSettlement(
       );
     }
     await ctx.db.patch(tx._id, { resolution: a.kind, updatedAt: now });
-    const summary = payable.map((r) => ({ kind: r.kind, amount: r.amount.toString(), recipientId: r.recipientId }));
+    const summary = all.map((r) => ({ kind: r.kind, assetKey: r.assetKey, amount: r.amount.toString(), recipientId: r.recipientId }));
     await logEvent(ctx, tx._id, "settlement_prepared", { actor: "admin", userId: admin.user._id }, { decision: a.kind, sellerBps: a.kind === "split" ? sellerBps : undefined });
     await audit(ctx, admin, {
       action: "settlement.prepare",
@@ -106,13 +124,18 @@ export async function prepareSettlement(
     return { settlementIds: ids };
 }
 
-const ENTRY_KIND: Record<Kind, "deal_payout" | "deal_refund" | "overpay_refund"> = {
+const ENTRY_KIND: Record<Kind, "deal_payout" | "deal_refund" | "overpay_refund" | "swap_received" | "swap_returned"> = {
   release: "deal_payout",
   split_release: "deal_payout",
   refund: "deal_refund",
   split_refund: "deal_refund",
   overpay_refund: "overpay_refund",
+  swap_delivery: "swap_received",
+  swap_return: "swap_returned",
 };
+
+/** Who a settlement row credits when it predates `recipientId`. */
+const SELLER_KINDS: Kind[] = ["release", "split_release", "swap_return"];
 
 /**
  * Step 2 of a settlement (money model v3): credit every prepared row to its recipient's
@@ -124,11 +147,12 @@ export async function creditPrepared(ctx: MutationCtx, admin: AuthedAdmin, tx: D
   if (tx.status === "on_hold") fail("ON_HOLD", "The deal is on hold. Release the hold first.");
   const rows = (await settlementsOf(ctx, tx._id)).filter((r) => r.status === "pending");
   if (!rows.length) fail("INVALID_STATE", "There's no prepared settlement to credit. Prepare one first.");
-  const asset = await ctx.db.query("assets").withIndex("by_key", (q) => q.eq("key", rows[0]!.assetKey)).unique();
+  const assets = new Map<string, Doc<"assets"> | null>();
+  for (const r of rows) if (!assets.has(r.assetKey)) assets.set(r.assetKey, await ctx.db.query("assets").withIndex("by_key", (q) => q.eq("key", r.assetKey)).unique());
   const now = Date.now();
 
   for (const r of rows) {
-    const recipient = r.recipientId ?? (r.kind === "release" || r.kind === "split_release" ? tx.sellerId : tx.buyerId);
+    const recipient = r.recipientId ?? (SELLER_KINDS.includes(r.kind) ? tx.sellerId : tx.buyerId);
     if (!recipient) fail("INVALID_STATE", "A settlement row has no recipient.");
     await ctx.db.patch(r._id, { status: "paid", paidBy: admin.user._id, paidAt: now, recipientId: recipient });
     await adjust(ctx, { userId: recipient, assetKey: r.assetKey, available: BigInt(r.amount), kind: ENTRY_KIND[r.kind], txId: tx._id, settlementId: r._id });
@@ -171,7 +195,6 @@ export async function creditPrepared(ctx: MutationCtx, admin: AuthedAdmin, tx: D
       splitBuyerAmount: decision === "split" ? rows.find((r) => r.kind === "split_refund")?.amount : undefined,
     });
   }
-  if (decision !== "refund") for (const id of [tx.sellerId, tx.buyerId]) await promoteIfEligible(ctx, id);
 
   await audit(ctx, admin, {
     action: "settlement.credit",
@@ -181,24 +204,34 @@ export async function creditPrepared(ctx: MutationCtx, admin: AuthedAdmin, tx: D
     after: { decision, rows: rows.map((r) => ({ id: r._id, kind: r.kind, amount: r.amount })) },
   });
 
-  // Tell each party what reached their balance.
-  const fmt = (units: string) => (asset ? `${formatUnits(units, asset.decimals)} ${asset.symbol}` : units);
-  const credited = new Map<string, bigint>();
+  // Tell each party what reached their balance (possibly two coins in a swap).
+  const credited = new Map<string, Map<string, bigint>>();
   for (const r of rows) {
-    const id = r.recipientId ?? (r.kind === "release" || r.kind === "split_release" ? tx.sellerId : tx.buyerId);
-    if (id) credited.set(id, (credited.get(id) ?? 0n) + BigInt(r.amount));
+    const id = r.recipientId ?? (SELLER_KINDS.includes(r.kind) ? tx.sellerId : tx.buyerId);
+    if (!id) continue;
+    const per = credited.get(id) ?? new Map<string, bigint>();
+    per.set(r.assetKey, (per.get(r.assetKey) ?? 0n) + BigInt(r.amount));
+    credited.set(id, per);
   }
+  const describe = (per: Map<string, bigint>) =>
+    [...per.entries()]
+      .map(([key, units]) => {
+        const a = assets.get(key);
+        return a ? `${formatUnits(units, a.decimals)} ${a.symbol}` : units.toString();
+      })
+      .join(" and ");
   for (const id of [tx.sellerId, tx.buyerId]) {
     if (!id) continue;
-    const amount = credited.get(id);
+    const per = credited.get(id);
+    const amount = per ? describe(per) : null;
     await notifyUser(ctx, id, {
       type: amount ? "balance_credited" : decision === "refund" ? "deal_refunded" : "deal_completed",
-      title: amount ? `${fmt(amount.toString())} added to your balance` : `${decision === "refund" ? "Deal refunded" : "Deal settled"}: ${tx.title}`,
+      title: amount ? `${amount} added to your balance` : `${decision === "refund" ? "Deal refunded" : "Deal settled"}: ${tx.title}`,
       body: amount
         ? `From "${tx.title}" (${tx.ref}). You can withdraw it to one of your saved wallets from your Balance page.`
         : decision === "refund"
           ? "The buyer has been refunded and the deal is closed."
-          : "The deal is settled and closed. Thanks for using EscrowShield.",
+          : "The deal is settled and closed. Thanks for using Es-crow.",
       txId: tx._id,
     });
   }

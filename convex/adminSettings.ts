@@ -41,7 +41,6 @@ export const setKill = mutation({
 
 // ───────────────────────── Editable platform settings (M7) ─────────────────────────
 
-type TierLimits = Record<number, { perTx: number; held: number; monthly: number }>;
 type Banner = null | { text: string; tone: "info" | "warning" };
 
 const intIn = (n: number, min: number, max: number, what: string) => {
@@ -64,28 +63,6 @@ function validate(key: string, value: unknown): unknown {
       if (typeof n !== "number" || !Number.isFinite(n) || n < 0 || n > 5) fail("INVALID", "Overpay tolerance must be between 0% and 5%.");
       return Math.round(n * 100) / 100;
     }
-    case "tiers.limits": {
-      const v = value as TierLimits;
-      const out: TierLimits = {};
-      let prev = { perTx: 0, held: 0, monthly: 0 };
-      for (const tier of [1, 2, 3]) {
-        const l = v?.[tier];
-        if (!l) fail("INVALID", `Tier ${tier} limits are missing.`);
-        const row = {
-          perTx: intIn(l.perTx, 1, 10_000_000, `Tier ${tier} per-deal limit`),
-          held: intIn(l.held, 1, 10_000_000, `Tier ${tier} held limit`),
-          monthly: intIn(l.monthly, 1, 100_000_000, `Tier ${tier} monthly limit`),
-        };
-        if (row.held < row.perTx) fail("INVALID", `Tier ${tier}: the held limit can't be below the per-deal limit.`);
-        if (row.monthly < row.held) fail("INVALID", `Tier ${tier}: the monthly limit can't be below the held limit.`);
-        if (row.perTx < prev.perTx || row.held < prev.held || row.monthly < prev.monthly) {
-          fail("INVALID", `Tier ${tier} limits can't be lower than tier ${tier - 1}.`);
-        }
-        out[tier] = row;
-        prev = row;
-      }
-      return out;
-    }
     case "site.banner": {
       const b = value as Banner;
       if (b === null) return null;
@@ -107,7 +84,6 @@ export const all = query({
       inviteDays: await getSetting(ctx, "timers.inviteDays"),
       paymentWindowHours: await getSetting(ctx, "timers.paymentWindowHours"),
       overpayTolerancePct: await getSetting(ctx, "payments.overpayTolerancePct"),
-      tierLimits: (await getSetting(ctx, "tiers.limits")) as TierLimits,
       banner: (await getSetting(ctx, "site.banner")) as Banner,
     };
   },
@@ -119,7 +95,6 @@ export const update = mutation({
       v.literal("timers.inviteDays"),
       v.literal("timers.paymentWindowHours"),
       v.literal("payments.overpayTolerancePct"),
-      v.literal("tiers.limits"),
       v.literal("site.banner"),
     ),
     value: v.any(),

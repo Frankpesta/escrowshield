@@ -2,7 +2,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 /**
- * EscrowShield schema (docs/IMPLEMENTATION-PLAN.md v2).
+ * Es-crow schema (docs/IMPLEMENTATION-PLAN.md v2).
  * Crypto amounts: strings of integer base units (BigInt in code).
  * USD amounts: integer cents (number).
  */
@@ -219,10 +219,30 @@ export default defineSchema({
     deliveryDeadline: v.optional(v.number()),
     swapDetails: v.optional(
       v.object({
+        /** The swap coin as a platform asset (two-sided swaps, money model v3). */
+        assetKey: v.optional(v.string()),
         assetSymbol: v.string(),
         network: v.string(),
         amount: v.string(), // human decimal string agreed in terms
+        /** Legacy: before two-sided swaps the seller sent straight to the buyer. */
         buyerReceivingAddress: v.optional(v.string()),
+      }),
+    ),
+    /**
+     * Two-sided swap: the seller's deposit of the swap coin into escrow. Set when terms lock;
+     * an admin confirms each reported transfer. The deal moves on once `received >= amountDue`.
+     */
+    sellerDeposit: v.optional(
+      v.object({
+        assetKey: v.string(),
+        receivingAddress: v.string(),
+        receivingMemo: v.optional(v.string()),
+        amountDue: v.string(), // base units
+        received: v.string(), // base units, confirmed so far
+        txHashes: v.array(v.string()), // confirmed transfers
+        pendingTxHash: v.optional(v.string()), // reported, waiting for an admin
+        submittedAt: v.optional(v.number()),
+        confirmedAt: v.optional(v.number()),
       }),
     ),
     // Locked addresses
@@ -267,6 +287,7 @@ export default defineSchema({
     .index("by_inviteEmail", ["inviteEmail"])
     .index("by_paymentTxHash", ["paymentTxHash"])
     .index("by_asset", ["assetKey"])
+    .index("by_sellerDepositPending", ["sellerDeposit.pendingTxHash"])
     .searchIndex("search_title", { searchField: "title", filterFields: ["status"] }),
 
   termsVersions: defineTable({
@@ -283,6 +304,7 @@ export default defineSchema({
       deliveryWindowDays: v.number(),
       swapDetails: v.optional(
         v.object({
+          assetKey: v.optional(v.string()),
           assetSymbol: v.string(),
           network: v.string(),
           amount: v.string(),
@@ -459,6 +481,8 @@ export default defineSchema({
       v.literal("split_release"),
       v.literal("split_refund"),
       v.literal("overpay_refund"),
+      v.literal("swap_delivery"), // seller's swap coins → buyer
+      v.literal("swap_return"), // seller's swap coins back to the seller
     ),
     txId: v.id("transactions"),
     assetKey: v.string(),
@@ -516,6 +540,8 @@ export default defineSchema({
       v.literal("withdrawal_rejected"),
       v.literal("withdrawal_paid"),
       v.literal("withdrawal_adjusted"),
+      v.literal("swap_received"),
+      v.literal("swap_returned"),
     ),
     txId: v.optional(v.id("transactions")),
     settlementId: v.optional(v.id("settlements")),
@@ -671,15 +697,4 @@ export default defineSchema({
     .index("by_entity", ["entityType", "entityId"])
     .index("by_actor_at", ["actorId", "at"])
     .index("by_at", ["at"]),
-
-  /** Dev-only outbox so emails can be inspected without Resend. */
-  emailOutbox: defineTable({
-    to: v.string(),
-    subject: v.string(),
-    text: v.string(),
-    html: v.optional(v.string()),
-    status: v.union(v.literal("logged"), v.literal("sent"), v.literal("failed")),
-    error: v.optional(v.string()),
-    at: v.number(),
-  }).index("by_at", ["at"]),
 });

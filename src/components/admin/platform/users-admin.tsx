@@ -11,7 +11,6 @@ import { useAuthedQuery } from "@/hooks/use-authed-query";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/app/tx/bits";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { TierControl } from "@/components/admin/money/tx-admin-detail";
 import { Card, Empty, Facts, FormDialog, Loading, PageHeader, Tag, usd } from "@/components/admin/money/shared";
 import { assetShort, fmtDate, fmtDateTime } from "@/lib/tx-format";
 import { countryName } from "@/lib/countries";
@@ -225,7 +224,7 @@ export function UserDetail() {
             )}
           </Card>
 
-          <Card title="Admin history" description="Status, tier and identity actions on this account.">
+          <Card title="Admin history" description="Status and identity actions on this account.">
             {u.history.length === 0 ? (
               <p className="text-sm text-muted-foreground">No admin actions yet.</p>
             ) : (
@@ -271,18 +270,6 @@ export function UserDetail() {
                 ["Country", u.country ? countryName(u.country) : null],
                 ["Joined", fmtDate(u.createdAt)],
                 ["Email verified", u.emailVerified ? "Yes" : "No"],
-                [
-                  "Tier",
-                  <span key="t">
-                    {u.tier || "None"}
-                    {u.kycStatus === "approved" && !u.closed && (
-                      <span className="block">
-                        <TierControl userId={id} username={u.username} tier={u.tier} />
-                      </span>
-                    )}
-                  </span>,
-                ],
-                ["Limits", u.limits ? `$${u.limits.perTx.toLocaleString()} / deal · $${u.limits.monthly.toLocaleString()} / 30 days` : null],
                 ["Completed deals", u.completedCount],
                 ["Disputes lost", u.disputesLost],
                 ["Rating", u.ratingCount ? `${u.ratingAvg.toFixed(1)} (${u.ratingCount})` : null],

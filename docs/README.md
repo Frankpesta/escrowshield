@@ -1,8 +1,8 @@
-# EscrowShield — Product & Build Documentation
+# Es-crow — Product & Build Documentation
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
-EscrowShield is a custodial crypto escrow platform: buyers and sellers trade anything legal, payment is in admin-enabled crypto only, and every payout or refund is approved manually by an admin. No KYC, no brokers, no smart contracts, custom authentication (no Clerk, no 2FA).
+Es-crow is a custodial crypto escrow platform: buyers and sellers trade anything legal, payment is in admin-enabled crypto only, and every payout or refund is approved manually by an admin. No KYC, no brokers, no smart contracts, custom authentication (no Clerk, no 2FA).
 
 ## Design guidance
 

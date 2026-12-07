@@ -203,9 +203,8 @@ function DetailView({ d }: { d: Detail }) {
                           @{u.username} <span className="font-normal text-muted-foreground">{u.email}</span>
                         </p>
                         <p className="text-muted-foreground">
-                          KYC {u.kycStatus} · tier {u.tier} · {u.status} · {u.completedCount} completed
+                          KYC {u.kycStatus} · {u.status} · {u.completedCount} completed
                         </p>
-                        {u.kycStatus === "approved" && <TierControl userId={u.id} username={u.username} tier={u.tier} />}
                       </>
                     ) : (
                       <p className="text-muted-foreground">Not joined{role === "buyer" && d.inviteEmail ? ` (invited ${d.inviteEmail})` : ""}</p>
@@ -334,35 +333,3 @@ function Notes({ txId, notes }: { txId: Id<"transactions">; notes: Detail["notes
   );
 }
 
-export function TierControl({ userId, username, tier }: { userId: Id<"users">; username: string; tier: number }) {
-  const setTier = useMutation(api.adminRisk.setTier);
-  return (
-    <FormDialog
-      trigger={
-        <button type="button" className="mt-1 text-xs font-medium text-emerald-700 hover:underline">
-          Change tier
-        </button>
-      }
-      title={`Change the tier of @${username}`}
-      description="Tiers 1–3 use the standard limits. Tier 4 needs custom limits in whole US dollars (per deal ≤ held ≤ monthly)."
-      fields={[
-        { name: "tier", label: "Tier (1–4)", defaultValue: String(tier), inputMode: "decimal" },
-        { name: "perTx", label: "Tier 4: per deal (USD)", optional: true, inputMode: "decimal" },
-        { name: "held", label: "Tier 4: held at once (USD)", optional: true, inputMode: "decimal" },
-        { name: "monthly", label: "Tier 4: 30-day volume (USD)", optional: true, inputMode: "decimal" },
-        { name: "reason", label: "Reason", kind: "textarea" },
-      ]}
-      submitLabel="Save tier"
-      success="Tier updated"
-      onSubmit={(v) => {
-        const t = Number(v.tier);
-        return setTier({
-          userId,
-          tier: t,
-          reason: v.reason!,
-          customLimits: t === 4 ? { perTx: Number(v.perTx), held: Number(v.held), monthly: Number(v.monthly) } : undefined,
-        });
-      }}
-    />
-  );
-}

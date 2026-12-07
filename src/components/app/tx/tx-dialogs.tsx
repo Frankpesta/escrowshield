@@ -240,7 +240,7 @@ export function RequestCancelDialog({ open, onOpenChange, txId }: Open & { txId:
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Cancel and get a refund?</DialogTitle>
-          <DialogDescription>The seller missed the delivery window. Our team will refund your payment to your EscrowShield balance.</DialogDescription>
+          <DialogDescription>The seller missed the delivery window. Our team will refund your payment to your Es-crow balance.</DialogDescription>
         </DialogHeader>
         <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (optional)" aria-label="Reason" />
         <FormError message={error} />

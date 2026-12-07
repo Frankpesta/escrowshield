@@ -7,6 +7,7 @@ import { alertAdmins, notifyUser } from "./lib/notify";
 import { buildQuote, isQuoteLive, QuoteError } from "./lib/quote";
 import { formatUnits } from "./lib/money";
 import { isValidTxHash, PLACEHOLDER_ADDRESS } from "./lib/txRules";
+import { hashRecorded } from "./lib/hashes";
 import { assertNotMaintenance } from "./lib/settings";
 import type { QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
@@ -46,7 +47,71 @@ export const info = query({
         tx.quote && tx.amountReceived && BigInt(tx.amountReceived) < BigInt(tx.quote.amountDue)
           ? formatUnits(BigInt(tx.quote.amountDue) - BigInt(tx.amountReceived), asset.decimals)
           : null,
+      sellerDeposit: await sellerDepositView(ctx, tx, p.role),
     };
+  },
+});
+
+/** The seller's swap deposit, as each party may see it (only the seller sees the escrow address). */
+async function sellerDepositView(ctx: QueryCtx, tx: Doc<"transactions">, role: "buyer" | "seller") {
+  const d = tx.sellerDeposit;
+  if (!d) return null;
+  const a = await ctx.db.query("assets").withIndex("by_key", (q) => q.eq("key", d.assetKey)).unique();
+  if (!a) return null;
+  const due = BigInt(d.amountDue);
+  const received = BigInt(d.received);
+  return {
+    asset: { key: a.key, symbol: a.symbol, network: a.network, decimals: a.decimals, memoRequired: a.memoRequired, explorerTxUrl: a.explorerTxUrl },
+    receivingAddress: role === "seller" ? d.receivingAddress : null,
+    receivingMemo: role === "seller" ? (d.receivingMemo ?? null) : null,
+    isTestAddress: d.receivingAddress === PLACEHOLDER_ADDRESS,
+    amountDue: formatUnits(due, a.decimals),
+    received: formatUnits(received, a.decimals),
+    remaining: received < due ? formatUnits(due - received, a.decimals) : "0",
+    pendingTxHash: d.pendingTxHash ?? null,
+    confirmed: !!d.confirmedAt,
+    canSubmit: role === "seller" && tx.status === "funded" && !d.confirmedAt && !d.pendingTxHash && !tx.cancelRequest,
+  };
+}
+
+/**
+ * Two-sided swap: the seller reports their deposit of the swap coin into escrow with its tx hash.
+ * Only once the buyer's payment is secured (status funded). An admin then confirms the amount.
+ */
+export const submitSwapDeposit = mutation({
+  args: { txId: v.id("transactions"), txHash: v.string() },
+  handler: async (ctx, { txId, txHash }) => {
+    const p = await requireParty(ctx, txId);
+    await assertNotMaintenance(ctx);
+    if (p.role !== "seller") fail("FORBIDDEN", "Only the seller deposits the swap coin.");
+    const { tx } = p;
+    const d = tx.sellerDeposit;
+    if (!d) fail("INVALID_STATE", "This deal has no swap deposit.");
+    if (tx.status !== "funded") fail("INVALID_STATE", "Deposit your coins once the buyer's payment is secured.");
+    if (tx.cancelRequest) fail("CANCELLED_BY_BUYER", "The buyer cancelled after your delivery window ended, so this deal is being refunded.");
+    if (d.confirmedAt) fail("INVALID_STATE", "Your deposit is already confirmed.");
+    if (d.pendingTxHash) fail("INVALID_STATE", "We're still checking your last transfer.");
+    const asset = await ctx.db.query("assets").withIndex("by_key", (q) => q.eq("key", d.assetKey)).unique();
+    if (!asset) fail("NOT_FOUND", "Asset not found.");
+    const hash = txHash.trim();
+    if (!isValidTxHash(asset, hash)) fail("INVALID_HASH", `That doesn't look like a ${asset.network} transaction hash.`);
+    if (await hashRecorded(ctx, hash)) fail("HASH_USED", "That transaction hash has already been submitted.");
+    const now = Date.now();
+    await ctx.db.patch(tx._id, { sellerDeposit: { ...d, pendingTxHash: hash, submittedAt: now }, updatedAt: now });
+    await logEvent(ctx, tx._id, "swap_deposit_submitted", { actor: "user", userId: p.user._id }, { txHash: hash });
+    await notifyUser(ctx, p.otherId, {
+      type: "payment_submitted",
+      title: `Seller deposited: ${tx.title}`,
+      body: `The seller says they've sent the ${asset.symbol} into escrow. Our team is checking it on the blockchain.`,
+      txId,
+    });
+    await alertAdmins(ctx, {
+      kind: "payment_to_confirm",
+      title: `Swap deposit to confirm: ${tx.ref}`,
+      body: `The seller of "${tx.title}" reported depositing ${formatUnits(BigInt(d.amountDue) - BigInt(d.received), asset.decimals)} ${asset.symbol}. Check it on the explorer.`,
+      link: "/admin/payments",
+      txId,
+    });
   },
 });
 
@@ -130,15 +195,7 @@ async function checkPaymentHash(ctx: QueryCtx, tx: Doc<"transactions">, txHash: 
   if (!asset) fail("NOT_FOUND", "Asset not found.");
   const hash = txHash.trim();
   if (!isValidTxHash(asset, hash)) fail("INVALID_HASH", `That doesn't look like a ${asset.network} transaction hash.`);
-  const reused = await ctx.db
-    .query("transactions")
-    .withIndex("by_paymentTxHash", (q) => q.eq("paymentTxHash", hash))
-    .first();
-  const inLedger = await ctx.db
-    .query("holdingsLedger")
-    .withIndex("by_refId", (q) => q.eq("refId", hash))
-    .first();
-  if (reused || inLedger) fail("HASH_USED", "That transaction hash has already been submitted for a payment.");
+  if (await hashRecorded(ctx, hash)) fail("HASH_USED", "That transaction hash has already been submitted for a payment.");
   return hash;
 }
 

@@ -3,7 +3,6 @@ import { PageSkeleton } from "@/components/marketing/page-skeleton";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle } from "lucide-react";
 import { Markdown } from "@/components/marketing/markdown";
 import { Breadcrumbs, Container } from "@/components/marketing/primitives";
 import { LEGAL_PAGES, legalBySlug } from "@/content/legal";
@@ -57,13 +56,6 @@ async function LegalPageContent({ params }: { params: PageProps<"/legal/[slug]">
       <article className="order-1 max-w-3xl lg:order-2">
         <Breadcrumbs items={[{ href: `/legal/${page.slug}`, label: page.title }]} />
         <h1 className="text-3xl font-bold text-navy-900 sm:text-4xl">{page.title}</h1>
-        <div role="note" className="mt-6 flex gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-          <p>
-            Draft for review. Final wording is being prepared with legal counsel in [JURISDICTION] and will replace this page
-            before launch.
-          </p>
-        </div>
         <Markdown source={page.body} className="mt-8 text-navy-800/90" />
       </article>
     </Container>

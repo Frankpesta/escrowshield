@@ -34,7 +34,7 @@ export function WithdrawalsAdmin() {
     <div className="space-y-6">
       <PageHeader
         title="Withdrawals"
-        description="Users withdraw their EscrowShield balance to a saved wallet. Send the crypto from the company wallet, then record the transaction hash. Oldest first."
+        description="Users withdraw their Es-crow balance to a saved wallet. Send the crypto from the company wallet, then record the transaction hash. Oldest first."
       />
       <div role="tablist" className="inline-flex flex-wrap rounded-lg border bg-white p-1 text-sm">
         {TABS.map((t) => (

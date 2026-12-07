@@ -18,23 +18,19 @@ import { KycGate } from "@/components/app/kyc/kyc-gate";
 
 type Me = NonNullable<ReturnType<typeof useAuthedQuery<typeof api.users.me>>>;
 
-function TierCard({ me }: { me: Me }) {
-  const verified = me.kycStatus === "approved";
+function VerifyCard({ me }: { me: Me }) {
+  if (me.kycStatus === "approved") return null;
   return (
     <Link
-      href={verified ? "/app/limits" : "/app/verification"}
+      href="/app/verification"
       className="block rounded-xl border border-sidebar-border bg-navy-950/40 p-3 text-xs text-sidebar-foreground hover:bg-sidebar-accent/50"
     >
       <div className="flex items-center gap-2 font-medium text-white">
-        <ShieldCheck className={cn("size-4", verified ? "text-emerald-400" : "text-amber-400")} />
-        {verified ? `Tier ${me.tier} account` : "Identity not verified"}
+        <ShieldCheck className="size-4 text-amber-400" />
+        Identity not verified
       </div>
       <p className="mt-1 text-sidebar-foreground/70">
-        {verified
-          ? "See your limits and how to raise them."
-          : me.kycStatus === "pending"
-            ? "Your documents are being reviewed."
-            : "Verify your identity to start trading."}
+        {me.kycStatus === "pending" ? "Your documents are being reviewed." : "Verify your identity to start trading."}
       </p>
     </Link>
   );
@@ -52,7 +48,7 @@ function SidebarContents({ me, badge, unread }: { me: Me | null | undefined; bad
       <nav aria-label="Dashboard" className="flex-1">
         <SidebarNav items={APP_NAV} root="/app" badges={{ needsAction: badge, unread }} />
       </nav>
-      {me && <TierCard me={me} />}
+      {me && <VerifyCard me={me} />}
       <SignOutButton />
     </div>
   );
@@ -114,7 +110,7 @@ function PlatformBanner() {
       <Icon className="size-4 shrink-0" />
       <p>
         {p.maintenance
-          ? "EscrowShield is under short maintenance. Deal actions are paused; your funds stay safe in escrow."
+          ? "Es-crow is under short maintenance. Deal actions are paused; your funds stay safe in escrow."
           : "New deals are paused for a short while. Deals already in progress continue as normal."}
       </p>
     </div>

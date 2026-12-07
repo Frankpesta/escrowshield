@@ -1,6 +1,6 @@
-# EscrowShield — 3. Transaction lifecycle
+# Es-crow — 3. Transaction lifecycle
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 A transaction moves through 18 statuses. Only an admin action can take it into Payout processing, Refund processing or Completed.
 

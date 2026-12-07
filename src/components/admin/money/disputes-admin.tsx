@@ -131,8 +131,8 @@ function Workspace({ d }: { d: D }) {
           <Card title="Parties">
             <Facts
               items={[
-                ["Seller", d.seller ? `@${d.seller.username} · tier ${d.seller.tier} · ${d.seller.completedCount} completed` : "—"],
-                ["Buyer", d.buyer ? `@${d.buyer.username} · tier ${d.buyer.tier} · ${d.buyer.completedCount} completed` : "—"],
+                ["Seller", d.seller ? `@${d.seller.username} · ${d.seller.completedCount} completed` : "—"],
+                ["Buyer", d.buyer ? `@${d.buyer.username} · ${d.buyer.completedCount} completed` : "—"],
                 ["In escrow", <Amount key="r" value={d.tx.received} symbol={sym} />],
               ]}
             />
@@ -232,7 +232,7 @@ function Entry({ side, by, at, title, text, files = [] }: { side: string; by: st
     <li className={cn("rounded-lg border p-3 text-sm", side === "admin" ? "border-emerald-200 bg-emerald-50/60" : side === "buyer" ? "bg-sky-50/40" : "bg-white")}>
       <p className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
         <span>
-          <span className="font-semibold text-navy-900 capitalize">{side === "admin" ? "EscrowShield team" : side}</span>
+          <span className="font-semibold text-navy-900 capitalize">{side === "admin" ? "Es-crow team" : side}</span>
           {by && <span className="text-muted-foreground"> · @{by}</span>}
         </span>
         <span className="text-muted-foreground">{fmtDateTime(at)}</span>
@@ -257,7 +257,7 @@ function Chat({ txId, messages }: { txId: Id<"transactions">; messages: D["messa
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
   return (
-    <Card title="Deal chat" description="Your messages appear to both parties as the EscrowShield team.">
+    <Card title="Deal chat" description="Your messages appear to both parties as the Es-crow team.">
       <div className="max-h-96 space-y-2 overflow-y-auto">
         {messages.length === 0 ? (
           <p className="text-sm text-muted-foreground">No messages.</p>
@@ -265,7 +265,7 @@ function Chat({ txId, messages }: { txId: Id<"transactions">; messages: D["messa
           messages.map((m) => (
             <div key={m.id} className={cn("rounded-lg px-3 py-2 text-sm", m.side === "admin" ? "ml-8 border border-emerald-200 bg-emerald-50" : m.side === "buyer" ? "mr-8 bg-sky-50" : "mr-8 bg-surface")}>
               <p className="text-xs text-muted-foreground">
-                <span className="font-semibold capitalize">{m.side === "admin" ? "EscrowShield" : m.side}</span> @{m.by} · {fmtDateTime(m.at)}
+                <span className="font-semibold capitalize">{m.side === "admin" ? "Es-crow" : m.side}</span> @{m.by} · {fmtDateTime(m.at)}
               </p>
               <p className="whitespace-pre-wrap">{m.body}</p>
             </div>

@@ -5,7 +5,7 @@ import { FadeUp } from "@/components/marketing/motion";
 import { CtaBand, PageHero, Section, SectionHeading } from "@/components/marketing/primitives";
 
 export const metadata: Metadata = {
-  title: "EscrowShield for business",
+  title: "Es-crow for business",
   description:
     "Escrow for repeat sellers, agencies and marketplaces selling digital products for crypto. Bulk deal tips, dedicated support and an API on the way.",
   alternates: { canonical: "/business" },
@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 const FEATURES = [
   { icon: Repeat, title: "Built for repeat deals", body: "Save payout wallets once, reuse them on every deal, and track everything from one dashboard with CSV exports." },
-  { icon: Layers, title: "Higher limits", body: "Account limits rise automatically as you complete deals. Talk to us about custom limits for larger volumes." },
+  { icon: Layers, title: "No account limits", body: "Once you're verified, there are no per-account caps on deal size or volume. Talk to us about very large deals." },
   { icon: Headphones, title: "A direct line to our team", body: "Business accounts get a dedicated support contact for questions about deals, payouts and disputes." },
   { icon: Code2, title: "API coming soon", body: "Create and track transactions from your own platform. Join the waitlist below to hear first." },
 ];

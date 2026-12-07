@@ -66,13 +66,6 @@ export const PREF_GROUPS: PrefGroup[] = [
     types: ["wallet_added", "wallet_removed"],
   },
   {
-    key: "tier",
-    label: "Account tier changes",
-    description: "When your account tier or limits change.",
-    canDisable: true,
-    types: ["tier_changed"],
-  },
-  {
     key: "money",
     label: "Payments, balance and withdrawals",
     description: "Payment confirmations, underpayments, money added to your balance, and withdrawals.",

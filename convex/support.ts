@@ -14,6 +14,7 @@ export const TOPICS = [
   "Identity verification",
   "My account",
   "Report a scam or fake site",
+  "Security issue",
   "Business enquiry",
   "Something else",
 ] as const;

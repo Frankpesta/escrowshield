@@ -13,7 +13,7 @@ export default function LoginPage() {
       subtitle="Log in to see your transactions."
       footer={
         <>
-          New to EscrowShield?{" "}
+          New to Es-crow?{" "}
           <Suspense fallback={<span>Create an account</span>}>
             <KeepNextLink href="/signup" className="font-medium text-emerald-700 hover:underline">
               Create an account

@@ -1,8 +1,8 @@
-# EscrowShield — 10. Security, risk and AML controls
+# Es-crow — 10. Security, risk and AML controls
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
-With KYC removed, protection rests on three things: limits that grow with an account's proven history, screening of every incoming deposit, and a person approving every outgoing payment. Running without identity checks while holding other people's funds may conflict with crypto regulation where EscrowShield operates. This needs a lawyer's view before launch (§15).
+With KYC removed, protection rests on three things: limits that grow with an account's proven history, screening of every incoming deposit, and a person approving every outgoing payment. Running without identity checks while holding other people's funds may conflict with crypto regulation where Es-crow operates. This needs a lawyer's view before launch (§15).
 
 ## Account tiers (replace KYC levels)
 
@@ -33,7 +33,7 @@ Each rule writes a `riskEvents` row. High severity puts the transaction on hold 
 ## Account security
 
 - **Simple sign-in:** email and password only; no 2FA, no password re-entry for sensitive actions. Payout wallets are usable as soon as they are saved.
-- **Anti-phishing code:** chosen by the user, shown in every EscrowShield email.
+- **Anti-phishing code:** chosen by the user, shown in every Es-crow email.
 - **Password rules:** 10–128 characters, checked against the Have I Been Pwned breached list; Argon2id hashing (full detail in 16-authentication).
 
 ## Admin security
@@ -55,7 +55,7 @@ Each rule writes a `riskEvents` row. High severity puts the transaction on hold 
 
 ## Custody controls
 
-- Keys held by the custody provider (MPC or HSM-backed), never on EscrowShield servers.
+- Keys held by the custody provider (MPC or HSM-backed), never on Es-crow servers.
 - Provider-side policies where offered: withdrawal amount limits, destination rules, a separate API key with withdraw-only permission for the payout worker.
 - Hot wallet kept to the payouts expected over the next 24–48 h; the rest in cold or vault storage, moved by an admin-approved sweep.
 - Hourly reconciliation; a mismatch above dust levels pauses all payouts for that asset and alerts all admins.
@@ -63,5 +63,5 @@ Each rule writes a `riskEvents` row. High severity puts the transaction on hold 
 ## Incident response
 
 1. Kill switch in admin settings: pause all payouts, pause one asset, or put the site in read-only maintenance.
-2. Runbooks for: suspected compromised admin account; reconciliation mismatch; provider outage; chain halt or reorg; a phishing domain impersonating EscrowShield.
+2. Runbooks for: suspected compromised admin account; reconciliation mismatch; provider outage; chain halt or reorg; a phishing domain impersonating Es-crow.
 3. User communication via `/status`, an in-app banner and email.

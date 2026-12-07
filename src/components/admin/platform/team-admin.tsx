@@ -34,7 +34,7 @@ export function TeamAdmin() {
               </Button>
             }
             title="Invite an admin"
-            description="They get a link, valid for 48 hours, to choose a username and password. Use a work address that has no EscrowShield user account."
+            description="They get a link, valid for 48 hours, to choose a username and password. Use a work address that has no Es-crow user account."
             fields={[{ name: "email", label: "Email address", placeholder: "name@yourcompany.com" }, REASON]}
             submitLabel="Send invite"
             success="Invite sent"
@@ -128,7 +128,7 @@ export function TeamAdmin() {
                                       </button>
                                     }
                                     title={`Unlink @${l.username}`}
-                                    description="This admin will be able to act on that account's deals, KYC and tier again."
+                                    description="This admin will be able to act on that account's deals and KYC again."
                                     tone="danger"
                                     fields={[REASON]}
                                     submitLabel="Unlink"
@@ -144,7 +144,7 @@ export function TeamAdmin() {
                           <FormDialog
                             trigger={<button type="button" className="text-xs font-medium text-emerald-700 hover:underline">Link</button>}
                             title={`Link a user account to @${a.username}`}
-                            description="Linked accounts are this admin's own. They can't confirm payments, settle, review KYC or change the tier for them."
+                            description="Linked accounts are this admin's own. They can't confirm payments, settle, or review KYC for them."
                             fields={[{ name: "account", label: "Username or email" }, REASON]}
                             submitLabel="Link account"
                             success="Account linked"

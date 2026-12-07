@@ -19,6 +19,8 @@ import { CancelDialog, DisputeDialog, RequestCancelDialog } from "./tx-dialogs";
 import { TxChat } from "./tx-chat";
 
 const STAGES = ["Terms", "Payment", "Delivery", "Acceptance", "Payout"] as const;
+/** Two-sided swap: the seller deposits instead of delivering; both sides are then released. */
+const SWAP_STAGES = ["Terms", "Payment", "Seller deposit", "Both confirmed", "Released"] as const;
 
 function stageOf(status: Detail["status"]): number {
   switch (status) {
@@ -63,13 +65,16 @@ const EVENT_LABELS: Record<string, string> = {
   payment_underpaid: "recorded a partial payment",
   payment_not_found: "couldn't find the payment",
   deliver: "marked the item as delivered",
+  swap_deposit_submitted: "reported the swap deposit",
+  swap_deposit_partial: "recorded part of the swap deposit",
+  swap_deposit_confirmed: "confirmed the swap deposit. Both sides are in escrow",
   accept_delivery: "accepted the delivery",
   dispute: "opened a dispute",
   cancel_requested: "cancelled after a missed delivery",
   hold: "put the deal on hold",
   release_hold: "released the hold",
-  mark_released: "sent the payout",
-  mark_refunded: "sent the refund",
+  mark_released: "released the payment to the balance",
+  mark_refunded: "refunded the payment to the balance",
   settlement_prepared: "is preparing the settlement",
   settlement_cancelled: "withdrew the settlement decision",
   settlement_paid: "sent part of the settlement",
@@ -148,7 +153,7 @@ export function TxDetail() {
         </div>
         {stage >= 0 && (
           <ol className="mt-6 grid grid-cols-5 gap-2" aria-label="Deal progress">
-            {STAGES.map((s, i) => (
+            {(d.terms.category === "crypto_swap" ? SWAP_STAGES : STAGES).map((s, i) => (
               <li key={s}>
                 <div className={cn("h-1.5 rounded-full", i < stage ? "bg-emerald-500" : i === stage ? (d.status === "disputed" ? "bg-red-500" : "bg-navy-900") : "bg-muted")} />
                 <p className={cn("mt-1.5 text-[11px] sm:text-xs", i === stage ? "font-semibold text-navy-900" : "text-muted-foreground")}>{s}</p>
@@ -216,7 +221,7 @@ function TermsCard({ d }: { d: Detail }) {
     ["Paid in", d.asset ? `${d.asset.symbol} · ${d.asset.network}` : d.terms.assetKey],
     ["Delivery window", `${d.terms.deliveryWindowDays} days after payment`],
   ];
-  if (d.terms.swapDetails) rows.push(["Seller sends", `${d.terms.swapDetails.amount} ${d.terms.swapDetails.assetSymbol} on ${d.terms.swapDetails.network}`]);
+  if (d.terms.swapDetails) rows.push(["Seller deposits", `${d.terms.swapDetails.amount} ${d.terms.swapDetails.assetSymbol} on ${d.terms.swapDetails.network}`]);
   return (
     <section className="rounded-2xl border bg-white p-5 text-sm">
       <div className="flex items-center justify-between">

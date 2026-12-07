@@ -62,7 +62,7 @@ function layout(opts: {
     : "";
   return `<!doctype html><html><body style="margin:0;background:#F6F8FB">
 <div style="max-width:560px;margin:0 auto;padding:24px 12px">
-<div style="background:#0B1830;color:#fff;padding:18px 24px;border-radius:14px 14px 0 0;font:700 18px 'Space Grotesk',Arial,sans-serif">EscrowShield</div>
+<div style="background:#0B1830;color:#fff;padding:18px 24px;border-radius:14px 14px 0 0;font:700 18px 'Space Grotesk',Arial,sans-serif">Es-crow</div>
 ${phishing}
 <div style="background:#fff;padding:28px 24px;font:15px/1.6 Inter,Arial,sans-serif;color:#1E293B">
 <h1 style="font:700 22px 'Space Grotesk',Arial,sans-serif;color:#0B1830;margin:0 0 12px">${esc(opts.title)}</h1>
@@ -70,7 +70,7 @@ ${opts.paragraphs.map((p) => `<p style="margin:0 0 12px">${esc(p)}</p>`).join(""
 ${card}${list}${code}${button}
 </div>
 <div style="padding:16px 24px;font:12px/1.5 Inter,Arial,sans-serif;color:#64748B">
-EscrowShield will never ask for your password, and will never ask you to send crypto anywhere except the payment page of your transaction inside your dashboard.<br>
+Es-crow will never ask for your password, and will never ask you to send crypto anywhere except the payment page of your transaction inside your dashboard.<br>
 Questions? <a href="${esc(helpUrl())}" style="color:#047857">Visit the help centre</a>.
 </div></div></body></html>`;
 }
@@ -83,7 +83,7 @@ function text(title: string, paragraphs: string[], extra: string[] = [], apc?: s
     ...paragraphs,
     ...extra,
     "",
-    "EscrowShield will never ask for your password or ask you to send crypto anywhere except your transaction page.",
+    "Es-crow will never ask for your password or ask you to send crypto anywhere except your transaction page.",
   ].join("\n");
 }
 
@@ -92,7 +92,7 @@ export const emails = {
     const title = "Your verification code";
     const p = ["Enter this code to verify your email address. It expires in 15 minutes."];
     return {
-      subject: `${code} is your EscrowShield code`,
+      subject: `${code} is your Es-crow code`,
       html: layout({ title, paragraphs: p, code, antiPhishingCode: apc }),
       text: text(title, p, [`Code: ${code}`], apc),
     };
@@ -113,19 +113,19 @@ export const emails = {
     const title = "Reset your password";
     const p = ["Use the button below to choose a new password. The link works once and expires in 30 minutes.", "If you didn't ask for this, ignore this email; your password stays the same."];
     return {
-      subject: "Reset your EscrowShield password",
+      subject: "Reset your Es-crow password",
       html: layout({ title, paragraphs: p, button: { label: "Choose a new password", url }, antiPhishingCode: apc }),
       text: text(title, p, [`Reset link: ${url}`], apc),
     };
   },
   passwordChanged(apc?: string): Email {
     const title = "Your password was changed";
-    const p = ["The password for your EscrowShield account was just changed and other sessions were signed out.", "If this wasn't you, reset your password immediately and contact support."];
+    const p = ["The password for your Es-crow account was just changed and other sessions were signed out.", "If this wasn't you, reset your password immediately and contact support."];
     return { subject: "Your password was changed", html: layout({ title, paragraphs: p, antiPhishingCode: apc }), text: text(title, p, [], apc) };
   },
   emailChangeCode(code: string, apc?: string): Email {
     const title = "Confirm your new email";
-    const p = ["Enter this code to confirm this address as your new EscrowShield email. It expires in 15 minutes."];
+    const p = ["Enter this code to confirm this address as your new Es-crow email. It expires in 15 minutes."];
     return { subject: `${code} confirms your new email`, html: layout({ title, paragraphs: p, code, antiPhishingCode: apc }), text: text(title, p, [`Code: ${code}`], apc) };
   },
   emailChangeAlert(newEmail: string, apc?: string): Email {
@@ -166,13 +166,13 @@ export const emails = {
     const cardText = card ? ["", `${card.ref} · ${card.title}`, `${card.amount} · ${card.asset}`, `Status: ${card.status}`] : [];
     return {
       subject: title,
-      html: layout({ title, paragraphs: p, card, button: { label: card ? "Open transaction" : "Open EscrowShield", url }, antiPhishingCode: apc }),
+      html: layout({ title, paragraphs: p, card, button: { label: card ? "Open transaction" : "Open Es-crow", url }, antiPhishingCode: apc }),
       text: text(title, p, [...cardText, "", `Open: ${url}`], apc),
     };
   },
   chatDigest(o: { from: string; count: number; preview: string; url: string; card?: TxCard }, apc?: string): Email {
     const title = o.count > 1 ? `${o.count} new messages from @${o.from}` : `New message from @${o.from}`;
-    const p = [`"${o.preview}"`, "Reply in the deal chat. Keep deal talk inside EscrowShield so it counts as evidence if there's a dispute."];
+    const p = [`"${o.preview}"`, "Reply in the deal chat. Keep deal talk inside Es-crow so it counts as evidence if there's a dispute."];
     return {
       subject: o.card ? `${title} · ${o.card.title}` : title,
       html: layout({ title, paragraphs: p, card: o.card, button: { label: "Open chat", url: o.url }, antiPhishingCode: apc }),
@@ -217,9 +217,9 @@ export const emails = {
   dealInvite(o: { from: string; title: string; role: "buyer" | "seller"; price: string; message?: string; url: string }): Email {
     const title = `${o.from} invited you to an escrow deal`;
     const p = [
-      `@${o.from} wants you to be the ${o.role} in "${o.title}" for ${o.price}, protected by EscrowShield.`,
+      `@${o.from} wants you to be the ${o.role} in "${o.title}" for ${o.price}, protected by Es-crow.`,
       ...(o.message ? [`Their message: "${o.message}"`] : []),
-      "Open the invite to review the terms. You can accept, propose changes or decline. New to EscrowShield? You can sign up from the link.",
+      "Open the invite to review the terms. You can accept, propose changes or decline. New to Es-crow? You can sign up from the link.",
       "The invite expires in 7 days.",
     ];
     return {
@@ -229,8 +229,8 @@ export const emails = {
     };
   },
   adminInvite(url: string): Email {
-    const title = "You've been invited as an EscrowShield admin";
+    const title = "You've been invited as an Es-crow admin";
     const p = ["Set a password to activate your admin account. The link expires in 48 hours."];
-    return { subject: "Your EscrowShield admin invite", html: layout({ title, paragraphs: p, button: { label: "Activate admin account", url } }), text: text(title, p, [`Activate: ${url}`]) };
+    return { subject: "Your Es-crow admin invite", html: layout({ title, paragraphs: p, button: { label: "Activate admin account", url } }), text: text(title, p, [`Activate: ${url}`]) };
   },
 };

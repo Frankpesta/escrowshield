@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { eligibleTier, limitBreach, promoteIfEligible } from "../../convex/lib/tiers";
 import { checkCancellations } from "../../convex/lib/risk";
 import { expectCode, getTx, makeUser, setup, type T } from "./helpers";
 import { baseDraft, BUYER_WALLET, DAY, deliverAndAccept, hash, HOUR, reportedPayment, SELLER_WALLET, world, type Party } from "./fixtures";
@@ -10,7 +9,6 @@ import { baseDraft, BUYER_WALLET, DAY, deliverAndAccept, hash, HOUR, reportedPay
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-02T12:00:00Z"));
-  delete process.env.RESEND_API_KEY;
 });
 afterEach(() => vi.useRealTimers());
 
@@ -25,89 +23,19 @@ async function sentDeal(seller: Party, draft: Partial<typeof baseDraft> = {}) {
   return id;
 }
 
-describe("tiers and limits", () => {
-  it("limitBreach checks per deal, then held at once, then 30-day volume", () => {
-    const L = { perTx: 1_000, held: 2_000, monthly: 5_000 };
-    expect(limitBreach(L, { heldUsdCents: 0, monthlyUsdCents: 0 }, 100_001)).toBe("perTx");
-    expect(limitBreach(L, { heldUsdCents: 150_000, monthlyUsdCents: 0 }, 60_000)).toBe("held");
-    expect(limitBreach(L, { heldUsdCents: 0, monthlyUsdCents: 450_000 }, 60_000)).toBe("monthly");
-    expect(limitBreach(L, { heldUsdCents: 100_000, monthlyUsdCents: 400_000 }, 100_000)).toBeNull();
-  });
-
-  it("eligibleTier: history raises 1 → 2 → 3, never lowers, never touches 0 or 4", () => {
-    const now = Date.parse("2026-12-02T12:00:00Z");
-    const base = { tier: 1, completedCount: 3, ratingAvg: 0, ratingCount: 0, disputesLost: 0, _creationTime: now - 15 * DAY };
-    expect(eligibleTier(base, now)).toBe(2);
-    expect(eligibleTier({ ...base, _creationTime: now - 10 * DAY }, now)).toBe(1);
-    expect(eligibleTier({ ...base, disputesLost: 1 }, now)).toBe(1);
-    expect(eligibleTier({ ...base, completedCount: 15, _creationTime: now - 91 * DAY }, now)).toBe(2); // no rating yet
-    expect(eligibleTier({ ...base, completedCount: 15, _creationTime: now - 91 * DAY, ratingCount: 9, ratingAvg: 4.6 }, now)).toBe(3);
-    expect(eligibleTier({ ...base, tier: 3, completedCount: 0 }, now)).toBe(3);
-    expect(eligibleTier({ ...base, tier: 4 }, now)).toBe(4);
-    expect(eligibleTier({ ...base, tier: 0 }, now)).toBe(0);
-  });
-
-  it("a Tier 1 seller can't send a deal above $1,000; the per-deal limit message names the tier", async () => {
-    const t = setup();
-    await world(t);
-    const s1 = await makeUser(t, { username: "newbie", kycStatus: "approved", tier: 1 });
-    const id = await s1.client.mutation(api.transactions.saveDraft, baseDraft);
-    await expectCode(s1.client.mutation(api.transactions.send, { id }), "LIMIT_EXCEEDED");
-    const ok = await s1.client.mutation(api.transactions.saveDraft, { ...baseDraft, priceUsdCents: 90_000 });
-    await s1.client.mutation(api.transactions.send, { id: ok });
-  });
-
-  it("terms can't lock above the other party's limits, or over the held-at-once limit", async () => {
+describe("no account limits", () => {
+  it("a newly verified user can send and accept deals of any size, any number of times", async () => {
     const t = setup();
     const { seller } = await world(t);
-    const b1 = await makeUser(t, { username: "carol", kycStatus: "approved", tier: 1 });
-    const big = await sentDeal(seller, { counterparty: "@carol" });
-    // Carol accepting a $1,500 deal breaks her own per-deal limit.
-    await expectCode(b1.client.mutation(api.terms.accept, { txId: big, version: 1, myAddress: BUYER_WALLET }), "LIMIT_EXCEEDED");
-    // Two $1,000 deals fill her $2,000 held limit; a third can't lock.
-    for (let i = 0; i < 2; i++) {
-      const id = await sentDeal(seller, { counterparty: "@carol", priceUsdCents: 100_000, title: `deal ${i} domain` });
-      await b1.client.mutation(api.terms.accept, { txId: id, version: 1, myAddress: BUYER_WALLET });
+    const carol = await makeUser(t, { username: "carol", kycStatus: "approved", tier: 1 });
+    // Well above the old Tier 1 caps ($1,000 per deal, $2,000 held, $5,000 a month).
+    for (let i = 0; i < 3; i++) {
+      const id = await sentDeal(seller, { counterparty: "@carol", priceUsdCents: 2_500_000, title: `big domain ${i}` });
+      await carol.client.mutation(api.terms.accept, { txId: id, version: 1, myAddress: BUYER_WALLET });
+      expect((await getTx(t, id))!.status).toBe("awaiting_payment");
     }
-    const third = await sentDeal(seller, { counterparty: "@carol", priceUsdCents: 50_000, title: "third domain" });
-    await expectCode(b1.client.mutation(api.terms.accept, { txId: third, version: 1, myAddress: BUYER_WALLET }), "LIMIT_EXCEEDED");
-    expect((await getTx(t, third))!.status).toBe("pending_acceptance");
-  });
-
-  it("the seller hears about the buyer's limit without the buyer's numbers", async () => {
-    const t = setup();
-    const { seller } = await world(t);
-    const b1 = await makeUser(t, { username: "carol", kycStatus: "approved", tier: 1 });
-    // Carol proposes; the seller accepting a $1,500 deal is refused because of Carol's limit.
-    const id = await b1.client.mutation(api.transactions.saveDraft, { ...baseDraft, role: "buyer", priceUsdCents: 90_000, counterparty: "@alice", myAddress: BUYER_WALLET });
-    await b1.client.mutation(api.transactions.send, { id });
-    await seller.client.mutation(api.terms.counter, { txId: id, terms: { title: baseDraft.title, category: "domains", description: baseDraft.description, priceUsdCents: 150_000, assetKey: "USDT_TRON", feePayer: "buyer", deliveryWindowDays: 7 }, myAddress: SELLER_WALLET });
-    await expectCode(b1.client.mutation(api.terms.accept, { txId: id, version: 2 }), "LIMIT_EXCEEDED");
-    const err = await b1.client.mutation(api.terms.accept, { txId: id, version: 2 }).catch((e: { data: { message: string } }) => e.data.message);
-    expect(err).toContain("Tier 1");
-  });
-
-  it("promotes after enough completed deals and account age; the user is told", async () => {
-    const t = setup();
-    const u = await makeUser(t, { username: "grower", kycStatus: "approved", tier: 1 });
-    await t.run((ctx) => ctx.db.patch(u.userId, { completedCount: 3 }));
-    expect(await t.run((ctx) => promoteIfEligible(ctx, u.userId))).toBeNull(); // too new
-    vi.setSystemTime(Date.now() + 15 * DAY);
-    expect(await t.run((ctx) => promoteIfEligible(ctx, u.userId))).toBe(2);
-    const n = await t.run((ctx) => ctx.db.query("notifications").collect());
-    expect(n.some((x) => x.userId === u.userId && x.type === "tier_up")).toBe(true);
-  });
-
-  it("admins set tiers (tier 4 needs sane custom limits), audited; the user sees their limits", async () => {
-    const t = setup();
-    const { buyer, admin } = await world(t);
-    await expectCode(admin.client.mutation(api.adminRisk.setTier, { userId: buyer.userId, tier: 4, reason: "Big trader" }), "INVALID");
-    await expectCode(admin.client.mutation(api.adminRisk.setTier, { userId: buyer.userId, tier: 4, customLimits: { perTx: 5, held: 1, monthly: 9 }, reason: "Big trader" }), "INVALID");
-    await admin.client.mutation(api.adminRisk.setTier, { userId: buyer.userId, tier: 4, customLimits: { perTx: 200_000, held: 500_000, monthly: 1_000_000 }, reason: "Reviewed business account" });
-    const mine = await buyer.client.query(api.tiers.mine, {});
-    expect(mine).toMatchObject({ tier: 4, limits: { perTx: 200_000 } });
-    const audit = await t.run((ctx) => ctx.db.query("auditLog").collect());
-    expect(audit.some((a) => a.action === "user.set_tier")).toBe(true);
+    const own = await carol.client.mutation(api.transactions.saveDraft, { ...baseDraft, priceUsdCents: 5_000_000, counterparty: "@alice" });
+    await carol.client.mutation(api.transactions.send, { id: own });
   });
 });
 
@@ -193,10 +121,10 @@ describe("risk rules", () => {
     expect(all.filter((r) => r.rule === "watchlist_address").map((r) => (r.txId ? "deal" : "user"))).toEqual(["user"]);
   });
 
-  it("a new account with a deal over half its per-deal limit gets a medium flag", async () => {
+  it("a new account with a deal over $5,000 gets a medium flag", async () => {
     const t = setup();
     const { seller, buyer } = await world(t);
-    const id = await sentDeal(seller, { priceUsdCents: 600_000 }); // $6,000 > 50% of tier 2's $10,000
+    const id = await sentDeal(seller, { priceUsdCents: 600_000 }); // $6,000
     await buyer.client.mutation(api.terms.accept, { txId: id, version: 1, myAddress: BUYER_WALLET });
     const r = await risks(t, id);
     expect(r.filter((x) => x.rule === "new_account_large_deal").map((x) => x.severity)).toEqual(["medium", "medium"]);
@@ -337,32 +265,10 @@ describe("admins can't act on their own deals", () => {
       await ctx.db.patch(a!._id, { linkedUserIds: [w.seller.userId] });
     });
     await expectCode(w.admin.client.mutation(api.adminPayments.confirm, { txId: w.id, amount: DUE }), "OWN_DEAL");
-    await expectCode(w.admin.client.mutation(api.adminRisk.setTier, { userId: w.seller.userId, tier: 3, reason: "Promote myself" }), "OWN_DEAL");
   });
 });
 
 describe("lifecycle edge cases (plan §2)", () => {
-  it("P2P crypto swap: the seller's on-chain send is the delivery; the escrowed coin then releases", async () => {
-    const t = setup();
-    const { seller, buyer, admin } = await world(t);
-    const swap = { assetSymbol: "BTC", network: "Bitcoin", amount: "0.015" };
-    const id = await seller.client.mutation(api.transactions.saveDraft, { ...baseDraft, category: "crypto_swap", title: "0.015 BTC for USDT", description: "Seller sends 0.015 BTC, buyer pays USDT.", swapDetails: swap });
-    await seller.client.mutation(api.transactions.send, { id });
-    await expectCode(buyer.client.mutation(api.terms.accept, { txId: id, version: 1, myAddress: BUYER_WALLET }), "INVALID_ADDRESS");
-    await buyer.client.mutation(api.terms.accept, { txId: id, version: 1, myAddress: BUYER_WALLET, swapReceivingAddress: "bc1qexamplebuyerreceivingaddress0000" });
-    await buyer.client.mutation(api.payments.refreshQuote, { txId: id });
-    await buyer.client.mutation(api.payments.submit, { txId: id, txHash: hash("a") });
-    await admin.client.mutation(api.adminPayments.confirm, { txId: id, amount: DUE });
-
-    await expectCode(seller.client.mutation(api.deliveries.markDelivered, { txId: id, method: "domain_push", notes: "Sent the coins.", attachmentIds: [] }), "INVALID");
-    await expectCode(seller.client.mutation(api.deliveries.markDelivered, { txId: id, method: "crypto_sent", notes: "Sent the coins.", attachmentIds: [] }), "INVALID_HASH");
-    await seller.client.mutation(api.deliveries.markDelivered, { txId: id, method: "crypto_sent", notes: "Sent 0.015 BTC to your address.", txHash: hash("9"), attachmentIds: [] });
-    await buyer.client.mutation(api.deliveries.accept, { txId: id });
-    await admin.client.mutation(api.adminSettlements.prepare, { txId: id, kind: "release", reason: "Buyer confirmed the BTC arrived." });
-    await admin.client.mutation(api.adminSettlements.credit, { txId: id });
-    expect((await getTx(t, id))!).toMatchObject({ status: "completed", payoutAmount: "1462500000" });
-  });
-
   it("late payment: paid after the quote expired is judged against the frozen quote", async () => {
     const t = setup();
     const { seller, buyer, admin } = await world(t);

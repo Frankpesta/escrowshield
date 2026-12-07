@@ -1,6 +1,6 @@
-# EscrowShield — 11. Notifications and emails
+# Es-crow — 11. Notifications and emails
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 Every status change notifies the people it affects. In-app notifications are always on; email and Telegram follow user preferences, except security and money emails, which cannot be turned off.
 

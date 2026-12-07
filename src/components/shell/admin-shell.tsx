@@ -30,7 +30,7 @@ function AdminSidebar() {
           </div>
         ))}
       </nav>
-      <SignOutButton kind="admin" />
+      <SignOutButton kind="admin" className="py-2" />
     </div>
   );
 }

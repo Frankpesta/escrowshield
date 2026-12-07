@@ -47,7 +47,7 @@ function CloseAccount({ username }: { username: string }) {
         <Skeleton className="h-16 w-full" />
       ) : !check.canClose && check.openCount === 0 && check.hasBalance ? (
         <p className="text-sm text-muted-foreground">
-          You still have money in your EscrowShield balance.{" "}
+          You still have money in your Es-crow balance.{" "}
           <Link href="/app/balance" className="font-medium text-emerald-700 hover:underline">
             Withdraw it
           </Link>{" "}
@@ -92,7 +92,7 @@ function CloseAccount({ username }: { username: string }) {
                   <DialogTitle className="flex items-center gap-2">
                     <TriangleAlert className="size-5 text-red-600" /> Close your account?
                   </DialogTitle>
-                  <DialogDescription>This can&apos;t be undone. To use EscrowShield again you&apos;d need a new account and a new identity check.</DialogDescription>
+                  <DialogDescription>This can&apos;t be undone. To use Es-crow again you&apos;d need a new account and a new identity check.</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-1.5">
                   <Label htmlFor="confirm-username">
@@ -124,16 +124,14 @@ export function AccountTab() {
   const verified = me.kycStatus === "approved";
   return (
     <div className="space-y-6">
-      <Section title="Account tier and limits">
-        <Link href={verified ? "/app/limits" : "/app/verification"} className="group flex items-center gap-4 rounded-xl border p-4 transition-colors hover:bg-muted/40">
+      <Section title="Identity verification">
+        <Link href="/app/verification" className="group flex items-center gap-4 rounded-xl border p-4 transition-colors hover:bg-muted/40">
           <span className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${verified ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
             <ShieldCheck className="size-5" />
           </span>
           <div className="flex-1">
-            <p className="font-medium text-navy-900">{verified ? `Tier ${me.tier} account` : "Identity not verified"}</p>
-            <p className="text-sm text-muted-foreground">
-              {verified ? "See your per-deal, held and monthly limits, and how to raise them." : "Verify your identity to unlock deals and see your limits."}
-            </p>
+            <p className="font-medium text-navy-900">{verified ? "Identity verified" : "Identity not verified"}</p>
+            <p className="text-sm text-muted-foreground">{verified ? "You can create and join deals of any size." : "Verify your identity to start trading."}</p>
           </div>
           <ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
         </Link>

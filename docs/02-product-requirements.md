@@ -1,6 +1,6 @@
-# EscrowShield — 2. Product requirements
+# Es-crow — 2. Product requirements
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 v1 is successful when two strangers can complete a crypto-paid deal end to end, with funds held safely and payouts approved by an admin, and when it is built from these specs without guesswork.
 
@@ -18,7 +18,7 @@ v1 is successful when two strangers can complete a crypto-paid deal end to end, 
 | Buyer | Anyone paying for an item or service | Agree terms, pay in crypto, track delivery, inspect, accept or dispute |
 | Seller | Anyone selling an item or service | Create or accept terms, deliver, upload proof, get paid |
 | Visitor | Not signed in | Learn how it works, calculate fees, start a transaction |
-| Super admin | EscrowShield owner/staff | Everything: approve releases and refunds, decide disputes, manage wallets, assets, fees, users and site content |
+| Super admin | Es-crow owner/staff | Everything: approve releases and refunds, decide disputes, manage wallets, assets, fees, users and site content |
 
 One account can be a buyer in one transaction and a seller in another.
 
@@ -50,7 +50,7 @@ One account can be a buyer in one transaction and a seller in another.
 - Fiat payments or fiat payouts.
 - Public API for merchants (planned for v2).
 - Native mobile apps (the web app is responsive).
-- A marketplace listing or search for items. EscrowShield is not a store; deals are agreed elsewhere.
+- A marketplace listing or search for items. Es-crow is not a store; deals are agreed elsewhere.
 
 ## Business rules
 

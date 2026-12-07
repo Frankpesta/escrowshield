@@ -21,17 +21,17 @@ export const HELP_ARTICLES: Article[] = [
   {
     category: "getting-started",
     slug: "how-a-deal-works",
-    title: "How an EscrowShield deal works",
-    seoDescription: "The five steps of an EscrowShield transaction, from agreeing terms to the seller being paid.",
-    body: `EscrowShield sits between a buyer and a seller who don't know each other. The buyer's crypto is held by us until the seller has delivered what was agreed.
+    title: "How an Es-crow deal works",
+    seoDescription: "The five steps of an Es-crow transaction, from agreeing terms to the seller being paid.",
+    body: `Es-crow sits between a buyer and a seller who don't know each other. The buyer's crypto is held by us until the seller has delivered what was agreed.
 
 ## The five steps
 
 1. **Agree the terms.** Either side creates the transaction: what's being sold, the price in USD and the crypto used to pay. The other side accepts or proposes changes.
-2. **The buyer pays EscrowShield.** The buyer sends the quoted crypto amount to the address shown on the transaction's payment page, then confirms with the transaction hash. Our team checks the payment on the blockchain.
+2. **The buyer pays Es-crow.** The buyer sends the quoted crypto amount to the address shown on the transaction's payment page, then confirms with the transaction hash. Our team checks the payment on the blockchain.
 3. **The seller delivers.** Once the payment is confirmed, the seller hands over the product and adds proof on the transaction page.
 4. **The buyer accepts.** The buyer checks the delivery. If it's right, they accept. If not, they open a dispute and the funds stay locked.
-5. **The seller is paid.** A member of our team reviews the deal and releases the payment to the seller's EscrowShield balance, ready to withdraw.
+5. **The seller is paid.** A member of our team reviews the deal and releases the payment to the seller's Es-crow balance, ready to withdraw.
 
 Every payout and refund is sent by a person, never automatically.`,
   },
@@ -56,7 +56,7 @@ Yes. You can sign in and look around your dashboard straight away. Creating, acc
     category: "identity-verification",
     slug: "why-we-verify",
     title: "Why we verify every trader",
-    seoDescription: "EscrowShield checks the identity of every buyer and seller to keep deals safe.",
+    seoDescription: "Es-crow checks the identity of every buyer and seller to keep deals safe.",
     body: `Escrow only works if both sides can trust the platform holding the money. Verifying every trader helps us:
 
 - keep scammers and stolen funds off the platform;
@@ -69,7 +69,7 @@ A real person on our team reviews every submission. We'll email you when your ve
     category: "identity-verification",
     slug: "documents-we-accept",
     title: "Documents we accept",
-    seoDescription: "Which identity and proof-of-address documents EscrowShield accepts for verification.",
+    seoDescription: "Which identity and proof-of-address documents Es-crow accepts for verification.",
     body: `## Government ID
 
 - Passport (photo page), **or**
@@ -108,7 +108,7 @@ Screenshots of mobile banking apps and documents with your name or address cropp
 
 Our team then checks the payment on the blockchain. When it's confirmed, the transaction moves to **Payment secured** and the seller is told to deliver.
 
-**Never pay to an address you received by email or chat.** EscrowShield addresses are only ever shown on your transaction page.`,
+**Never pay to an address you received by email or chat.** Es-crow addresses are only ever shown on your transaction page.`,
   },
   {
     category: "paying",
@@ -196,7 +196,7 @@ Both sides can add evidence and reply. Each side has 72 hours to respond to a re
     slug: "when-will-i-be-paid",
     title: "When will I be paid?",
     seoDescription: "How sellers are paid after a buyer accepts, and how to withdraw.",
-    body: `After the buyer accepts, the transaction joins our release queue. A member of our team checks the payment, the delivery record and the chat, then releases your payment to your **EscrowShield balance**. Releases are reviewed [REVIEW TIME].
+    body: `After the buyer accepts, the transaction joins our release queue. A member of our team checks the payment, the delivery record and the chat, then releases your payment to your **Es-crow balance**. Releases are reviewed in the order they arrive.
 
 ## Getting it to your wallet
 
@@ -214,7 +214,7 @@ From your **Balance** page, request a withdrawal to one of your saved wallets. O
 - a dispute is decided in your favour (fully or as part of a split);
 - you paid more than the amount due (the extra is returned).
 
-Refunds go to your **EscrowShield balance**. From there you can withdraw them to one of your saved wallets; the network fee is deducted from the amount sent.`,
+Refunds go to your **Es-crow balance**. From there you can withdraw them to one of your saved wallets; the network fee is deducted from the amount sent.`,
   },
   {
     category: "wallets-and-networks",
@@ -244,9 +244,9 @@ Coins sent on the wrong network may be lost and can't be credited automatically.
     category: "account-and-security",
     slug: "keeping-your-account-safe",
     title: "Keeping your account safe",
-    seoDescription: "Practical steps to protect your EscrowShield account.",
+    seoDescription: "Practical steps to protect your Es-crow account.",
     body: `- Use a long, unique password that you don't use anywhere else. A password manager helps.
-- Always check you're on the real EscrowShield domain before you sign in.
+- Always check you're on the real Es-crow domain before you sign in.
 - Set an **anti-phishing code** in Settings › Security. It appears in every email we send, so a fake email won't have it.
 - Review your login history in Settings › Security and change your password if you see anything you don't recognise.
 
@@ -295,11 +295,11 @@ export const USECASE_FAQ: { category: string; slug: string; title: string; body:
   { category: "online-businesses", slug: "ob-what-included", title: "What should the terms include?", body: "Every asset: domain, hosting, code, admin and social accounts, email lists, supplier contacts, revenue accounts and any handover support period. Attach recent revenue proof." },
   { category: "online-businesses", slug: "ob-verify-revenue", title: "How can the buyer check revenue claims?", body: "Ask for read-only access or screen-shared views of analytics and payment dashboards before agreeing. Escrow protects the payment, not the business's performance, so do your checks first." },
   { category: "online-businesses", slug: "ob-handover-time", title: "How long can the handover take?", body: "Set a delivery window that fits the handover, for example 14 days. The buyer accepts once every listed asset has been transferred." },
-  { category: "online-businesses", slug: "ob-large-deals", title: "Are there limits on deal size?", body: "Limits depend on the asset and on both accounts' tiers. Limits rise as you complete deals. Contact us for larger deals." },
+  { category: "online-businesses", slug: "ob-large-deals", title: "Are there limits on deal size?", body: "There are no account limits. Each coin has a minimum and maximum deal size, shown when you choose how the buyer pays. Contact us for deals above that." },
   { category: "online-businesses", slug: "ob-partial", title: "What if only part of the business is handed over?", body: "Don't accept. Open a dispute listing what's missing. Our team can release, refund or split the payment based on what was delivered." },
   { category: "crypto-swaps", slug: "swap-how", title: "How does a P2P crypto swap work?", body: "The buyer pays coin B into escrow. Once it's secured, the seller sends coin A directly to the buyer's wallet and adds the transaction hash as proof. The buyer accepts when coin A arrives, and the seller receives coin B." },
   { category: "crypto-swaps", slug: "swap-proof", title: "What proof does the seller provide?", body: "The on-chain transaction hash of the coin sent to the buyer's agreed wallet. Anyone can check it on a block explorer, which makes disputes quick to resolve." },
-  { category: "crypto-swaps", slug: "swap-rate", title: "Who sets the exchange rate?", body: "Both sides agree the amount of coin A and the USD price in the terms. EscrowShield doesn't set or guarantee exchange rates." },
+  { category: "crypto-swaps", slug: "swap-rate", title: "Who sets the exchange rate?", body: "Both sides agree the amount of coin A and the USD price in the terms. Es-crow doesn't set or guarantee exchange rates." },
   { category: "crypto-swaps", slug: "swap-wrong-wallet", title: "What if coin A is sent to the wrong wallet?", body: "The receiving wallet for coin A is part of the agreed terms. Funds sent elsewhere don't count as delivery, so the buyer shouldn't accept." },
   { category: "crypto-swaps", slug: "swap-never-sent", title: "What if the seller never sends?", body: "If the delivery window passes without delivery, the buyer can cancel and is refunded. The buyer's coin is never released without acceptance or a dispute decision." },
 ];

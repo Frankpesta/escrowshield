@@ -12,7 +12,6 @@ import { TX_LIMITS } from "./lib/txRules";
 import { EMAIL_RE } from "./lib/constants";
 import { normalizeEmail, normalizeUsername } from "./lib/validation";
 import { getSetting } from "./lib/settings";
-import { assertWithinPerDeal } from "./lib/tiers";
 import { formatUsd } from "./lib/money";
 import { category } from "./schema";
 import { rateLimit } from "./lib/rateLimit";
@@ -143,14 +142,9 @@ export const send = mutation({
     await rateLimit(ctx, "dealSend", user._id);
     const terms = normalizeTerms(snapshotOf(tx));
     const { asset, fees } = await checkTerms(ctx, terms);
-    await assertWithinPerDeal(ctx, user, terms.priceUsdCents);
     const role = tx.creatorRole;
 
     // Money model v3: payouts and refunds credit in-app balances, so no payout/refund address is locked.
-    if (role === "buyer" && terms.category === "crypto_swap") {
-      const recv = tx.swapDetails?.buyerReceivingAddress?.trim();
-      if (!recv || recv.length < 10) fail("INVALID_ADDRESS", "Enter the wallet where you'll receive the seller's crypto.");
-    }
 
     // Resolve the counterparty.
     let otherId: Id<"users"> | undefined;
@@ -394,7 +388,7 @@ export const get = query({
         type: e.type,
         from: e.fromStatus ?? null,
         to: e.toStatus ?? null,
-        actor: e.actorType === "user" ? (e.actorId === user._id ? "you" : `@${actorNames.get(e.actorId!) ?? "user"}`) : e.actorType === "admin" ? "EscrowShield" : "system",
+        actor: e.actorType === "user" ? (e.actorId === user._id ? "you" : `@${actorNames.get(e.actorId!) ?? "user"}`) : e.actorType === "admin" ? "Es-crow" : "system",
         data: e.type === "cancel" || e.type === "decline" ? e.data : null,
         at: e.at,
       })),

@@ -37,13 +37,18 @@ export const holdings = query({
           .query("transactions")
           .withIndex("by_status", (q) => q.eq("status", status))
           .collect();
-        for (const tx of txs.filter((t) => t.assetKey === asset.key)) {
-          const received = BigInt(tx.amountReceived ?? "0");
+        // A deal holds this asset through the buyer's payment, or a swap seller's deposit.
+        for (const tx of txs.filter((t) => t.assetKey === asset.key || t.sellerDeposit?.assetKey === asset.key)) {
+          const received =
+            (tx.assetKey === asset.key ? BigInt(tx.amountReceived ?? "0") : 0n) +
+            (tx.sellerDeposit?.assetKey === asset.key ? BigInt(tx.sellerDeposit.received) : 0n);
           if (received === 0n) continue;
-          const rows = await ctx.db
-            .query("settlements")
-            .withIndex("by_tx_kind", (q) => q.eq("txId", tx._id))
-            .collect();
+          const rows = (
+            await ctx.db
+              .query("settlements")
+              .withIndex("by_tx_kind", (q) => q.eq("txId", tx._id))
+              .collect()
+          ).filter((r) => r.assetKey === asset.key);
           const paid = rows.filter((r) => r.status === "paid").reduce((s, r) => s + BigInt(r.amount), 0n);
           for (const r of rows.filter((r: Doc<"settlements">) => r.status === "pending")) {
             pendingOut.count++;

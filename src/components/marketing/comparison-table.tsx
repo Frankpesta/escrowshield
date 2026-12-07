@@ -21,7 +21,7 @@ export function ComparisonTable() {
   return (
     <div className="overflow-x-auto rounded-2xl border bg-white">
       <table className="w-full min-w-[560px] text-sm">
-        <caption className="sr-only">EscrowShield compared with sending crypto directly and traditional bank escrow</caption>
+        <caption className="sr-only">Es-crow compared with sending crypto directly and traditional bank escrow</caption>
         <thead>
           <tr className="border-b text-left">
             <th scope="col" className="p-4 font-medium text-muted-foreground">
@@ -29,7 +29,7 @@ export function ComparisonTable() {
             </th>
             <th scope="col" className="p-4 text-center font-medium text-muted-foreground">Sending crypto directly</th>
             <th scope="col" className="p-4 text-center font-medium text-muted-foreground">Bank escrow</th>
-            <th scope="col" className="bg-emerald-50 p-4 text-center font-heading font-semibold text-emerald-800">EscrowShield</th>
+            <th scope="col" className="bg-emerald-50 p-4 text-center font-heading font-semibold text-emerald-800">Es-crow</th>
           </tr>
         </thead>
         <tbody>

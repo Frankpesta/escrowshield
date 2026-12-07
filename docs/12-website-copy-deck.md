@@ -1,6 +1,6 @@
-# EscrowShield — 12. Website copy deck
+# Es-crow — 12. Website copy deck
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
 The copy is original and written in the spirit of Escrow.com. The voice is calm, plain and reassuring, and every claim is true of how the platform works. Bracketed items are facts the business must supply. No statistics, licences, awards or testimonials appear until they are real.
 
@@ -17,14 +17,14 @@ The copy is original and written in the spirit of Escrow.com. The voice is calm,
 | --- | --- |
 | Hero badge | Every payout reviewed and approved by a real person |
 | H1 | Buy or sell anything. Pay in crypto. Never get scammed. |
-| Sub | EscrowShield holds the buyer's crypto until the seller delivers exactly what was agreed. No trust required between strangers. No chargebacks. No guesswork about where your money is. |
+| Sub | Es-crow holds the buyer's crypto until the seller delivers exactly what was agreed. No trust required between strangers. No chargebacks. No guesswork about where your money is. |
 | CTAs | Start a transaction · See how it works |
 | Promise strip | Locked until delivery — the seller is only paid after you're satisfied. · Human-approved payouts — no release or refund happens automatically. · Borderless by default — trade across countries without bank delays. · No chargebacks — once released, a payment is final for both sides. |
 | How it works H2 | Five steps between a stranger and a safe deal. |
 | Preview H2 | Always know exactly where your money is. |
 | Preview body | Every transaction has a live timeline: deposit confirmations, delivery proof, inspection countdown and the moment our team approves your payout. Both sides see the same truth. |
 | Categories H2 | If it's legal, you can escrow it. |
-| Comparison H2 | Why pay through EscrowShield instead of sending crypto directly? |
+| Comparison H2 | Why pay through Es-crow instead of sending crypto directly? |
 | Security H2 | Built like a vault. Run by people. |
 | Security body | Automation watches the blockchain. Humans decide when money moves. That combination is what keeps your funds safe. |
 | Fees H2 | Simple, upfront pricing. |
@@ -34,9 +34,9 @@ The copy is original and written in the spirit of Escrow.com. The voice is calm,
 ## How it works page
 
 - **H1:** Escrow, explained in five steps.
-- **Intro:** When you buy from someone you don't know, one of you has to trust the other first. EscrowShield removes that risk. The buyer pays us, the seller delivers, and the money moves only when the deal is done.
+- **Intro:** When you buy from someone you don't know, one of you has to trust the other first. Es-crow removes that risk. The buyer pays us, the seller delivers, and the money moves only when the deal is done.
 - **Step 1 — Agree on terms.** Either side opens a transaction with the item, the price in crypto, the inspection period and who pays the fee. The other side accepts or suggests changes.
-- **Step 2 — Buyer pays EscrowShield.** The buyer sends crypto to an address made only for this transaction. We confirm it on the blockchain and tell the seller it's safe to deliver.
+- **Step 2 — Buyer pays Es-crow.** The buyer sends crypto to an address made only for this transaction. We confirm it on the blockchain and tell the seller it's safe to deliver.
 - **Step 3 — Seller delivers.** The seller ships the item or transfers it, then adds tracking or proof on the transaction page.
 - **Step 4 — Buyer inspects.** The buyer gets the agreed number of days to check everything. Happy? Accept. Not as described? Raise an issue and the funds stay locked.
 - **Step 5 — Seller gets paid.** A member of our team reviews the transaction and approves the payout. The crypto goes to the wallet the seller locked in at the start.
@@ -86,12 +86,12 @@ The copy is original and written in the spirit of Escrow.com. The voice is calm,
 10. Who pays the fee?
 11. What are network fees?
 12. Do I need to verify my identity? (No: just a verified email and a password. Limits grow as you complete deals.)
-13. What can't I sell on EscrowShield?
+13. What can't I sell on Es-crow?
 14. Can I pay in milestones?
 15. How do I know the other party is real? (Check their profile: member since, completed deals, rating.)
 16. Is my crypto safe while it's in escrow?
 17. How do I change my payout wallet?
-18. How do I report a scam or a fake EscrowShield site?
+18. How do I report a scam or a fake Es-crow site?
 
 ## Microcopy
 
@@ -99,4 +99,4 @@ The copy is original and written in the spirit of Escrow.com. The voice is calm,
 - **Funded (seller):** Payment secured. The buyer's crypto is locked in escrow. You can deliver now.
 - **Accepted:** Accepted. Our team is processing your payout. You'll get an email with the transaction hash when it's sent.
 - **On hold:** This transaction is on hold while our team reviews it. Funds are safe. We'll message you here.
-- **Never-pay-outside banner (chat):** EscrowShield will never ask you to pay anywhere other than this page.
+- **Never-pay-outside banner (chat):** Es-crow will never ask you to pay anywhere other than this page.

@@ -1,6 +1,6 @@
-# EscrowShield — Operations runbooks
+# Es-crow — Operations runbooks
 
-For the people running the admin console. EscrowShield holds **no keys**: every payment is confirmed by an admin on the block explorer, and every payout or refund is sent by an admin from the company wallet, then marked paid with its tx hash. Most incidents are therefore about people and process, not systems.
+For the people running the admin console. Es-crow holds **no keys**: every payment is confirmed by an admin on the block explorer, and every payout or refund is sent by an admin from the company wallet, then marked paid with its tx hash. Most incidents are therefore about people and process, not systems.
 
 General rules:
 - **Write the reason.** Every admin action asks for one; it goes into the audit log, which is the record auditors and disputes rely on.
@@ -70,7 +70,7 @@ The cron refreshes prices every minute from Coinbase, falling back to Kraken. If
 
 ## 9. Email not arriving
 
-1. Convex dashboard → `emailOutbox` table: status `failed` rows show the Resend error.
+1. Convex dashboard → Logs, filter on `email:send`: failed sends show the recipient and the Resend error. Check `RESEND_API_KEY` and `EMAIL_FROM` with `npx convex env list`.
 2. Check the Resend dashboard (domain verification, SPF/DKIM, suppression list).
 3. Users can still see every notification in the app; codes for sign-up and password reset can be re-sent from those pages.
 

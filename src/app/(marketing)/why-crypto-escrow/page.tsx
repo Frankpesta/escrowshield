@@ -31,7 +31,7 @@ export default function WhyCryptoEscrowPage() {
       <PageHero
         eyebrow="Why crypto escrow"
         title="The safest way to pay a stranger in crypto."
-        intro="Compare sending crypto directly, using traditional bank escrow, and using EscrowShield."
+        intro="Compare sending crypto directly, using traditional bank escrow, and using Es-crow."
         breadcrumbs={[{ href: "/why-crypto-escrow", label: "Why crypto escrow" }]}
       />
       <Section>

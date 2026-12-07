@@ -4,15 +4,15 @@ import { api, internal } from "../../convex/_generated/api";
 import { emailAllowed, PREF_GROUPS } from "../../convex/lib/notificationCatalogue";
 import { expectCode, setup, type T } from "./helpers";
 import { baseDraft, BUYER_WALLET, reportedPayment, SELLER_WALLET, world } from "./fixtures";
+import { sentEmails } from "./emailStub";
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-03T12:00:00Z"));
-  delete process.env.RESEND_API_KEY;
 });
 afterEach(() => vi.useRealTimers());
 
-const outbox = (t: T) => t.run((ctx) => ctx.db.query("emailOutbox").collect());
+const outbox = () => Promise.resolve(sentEmails());
 const flush = (t: T) => t.finishAllScheduledFunctions(vi.runAllTimers);
 
 describe("notification catalogue", () => {
@@ -51,7 +51,7 @@ describe("preferences", () => {
     const feed = await buyer.client.query(api.notifications.list, { paginationOpts: { numItems: 20, cursor: null } });
     expect(feed.page.some((n) => n.type === "terms_accepted")).toBe(true);
     // The buyer kept emails on: the terms email reached them with the deal card.
-    const mails = await outbox(t);
+    const mails = await outbox();
     const mail = mails.find((m) => m.to === "bob@example.com" && m.subject.includes("example.com domain"));
     expect(mail?.html).toContain("ES-");
   });
@@ -77,12 +77,12 @@ describe("chat email batching", () => {
     const t = setup();
     const { buyer, seller, id } = await reportedPayment(t);
     await flush(t);
-    const before = (await outbox(t)).length;
+    const before = (await outbox()).length;
     for (const body of ["hi", "are you there?", "domain pushed?"]) {
       await seller.client.mutation(api.messages.send, { txId: id, body, attachmentIds: [] });
     }
     await flush(t);
-    const chat = (await outbox(t)).slice(before).filter((m) => m.to === "bob@example.com");
+    const chat = (await outbox()).slice(before).filter((m) => m.to === "bob@example.com");
     expect(chat).toHaveLength(1);
     expect(chat[0].subject).toContain("3 new messages from @alice");
     expect(buyer.email).toBe("bob@example.com");
@@ -92,11 +92,11 @@ describe("chat email batching", () => {
     const t = setup();
     const { buyer, seller, id } = await reportedPayment(t);
     await flush(t);
-    const before = (await outbox(t)).length;
+    const before = (await outbox()).length;
     await seller.client.mutation(api.messages.send, { txId: id, body: "hello", attachmentIds: [] });
     await buyer.client.mutation(api.messages.markRead, { txId: id });
     await flush(t);
-    expect((await outbox(t)).slice(before).filter((m) => m.to === "bob@example.com")).toHaveLength(0);
+    expect((await outbox()).slice(before).filter((m) => m.to === "bob@example.com")).toHaveLength(0);
   });
 
   it("respects the chat email preference", async () => {
@@ -104,10 +104,10 @@ describe("chat email batching", () => {
     const { buyer, seller, id } = await reportedPayment(t);
     await buyer.client.mutation(api.notifications.setPref, { key: "chat", email: false });
     await flush(t);
-    const before = (await outbox(t)).length;
+    const before = (await outbox()).length;
     await seller.client.mutation(api.messages.send, { txId: id, body: "hello", attachmentIds: [] });
     await flush(t);
-    expect((await outbox(t)).slice(before).filter((m) => m.to === "bob@example.com")).toHaveLength(0);
+    expect((await outbox()).slice(before).filter((m) => m.to === "bob@example.com")).toHaveLength(0);
   });
 });
 
@@ -119,7 +119,7 @@ describe("admin alerts", () => {
     const feed = await admin.client.query(api.adminAlerts.feed, {});
     expect(feed.items[0]).toMatchObject({ kind: "payment_to_confirm", link: "/admin/payments", read: false });
     expect(feed.unread).toBeGreaterThan(0);
-    expect((await outbox(t)).some((m) => m.to === "boss@example.com" && m.subject.startsWith("[Admin] Payment to confirm"))).toBe(true);
+    expect((await outbox()).some((m) => m.to === "boss@example.com" && m.subject.startsWith("[Admin] Payment to confirm"))).toBe(true);
     await admin.client.mutation(api.adminAlerts.markAllRead, {});
     expect((await admin.client.query(api.adminAlerts.feed, {})).unread).toBe(0);
   });
@@ -141,11 +141,11 @@ describe("admin alerts", () => {
     await flush(t);
     // The console feed still gets the alert; only the instant email is off.
     expect((await admin.client.query(api.adminAlerts.feed, {})).items[0]?.kind).toBe("payment_to_confirm");
-    expect((await outbox(t)).some((m) => m.subject.startsWith("[Admin]"))).toBe(false);
+    expect((await outbox()).some((m) => m.subject.startsWith("[Admin]"))).toBe(false);
 
     await t.mutation(internal.notifications.dailyDigest, {});
     await flush(t);
-    const digest = (await outbox(t)).filter((m) => m.subject.startsWith("[Admin] Daily digest"));
+    const digest = (await outbox()).filter((m) => m.subject.startsWith("[Admin] Daily digest"));
     expect(digest.map((m) => m.to)).toEqual(["ops@example.com"]);
     expect(digest[0].text).toContain("Payments to confirm");
   });
@@ -155,18 +155,12 @@ describe("platform settings", () => {
   it("validates, saves and audits editable settings", async () => {
     const t = setup();
     const { admin, buyer } = await world(t);
-    const upd = (key: "timers.inviteDays" | "tiers.limits" | "site.banner" | "payments.overpayTolerancePct", value: unknown) =>
+    const upd = (key: "timers.inviteDays" | "site.banner" | "payments.overpayTolerancePct", value: unknown) =>
       admin.client.mutation(api.adminSettings.update, { key, value, reason: "ops change" });
     await expectCode(upd("timers.inviteDays", 0), "INVALID");
     await expectCode(upd("timers.inviteDays", 2.5), "INVALID");
     await expectCode(upd("payments.overpayTolerancePct", 9), "INVALID");
     await upd("timers.inviteDays", 10);
-
-    const limits = (await admin.client.query(api.adminSettings.all, {})).tierLimits;
-    // Tier 2 below tier 1, and held below per-deal, are both refused.
-    await expectCode(upd("tiers.limits", { ...limits, 2: { perTx: 500, held: 20_000, monthly: 50_000 } }), "INVALID");
-    await expectCode(upd("tiers.limits", { ...limits, 1: { perTx: 1_000, held: 900, monthly: 5_000 } }), "INVALID");
-    await upd("tiers.limits", { ...limits, 1: { perTx: 1_500, held: 2_000, monthly: 5_000 } });
 
     await expectCode(upd("site.banner", { text: "hi", tone: "info" }), "INVALID");
     await upd("site.banner", { text: "  Planned maintenance on Sunday 02:00 UTC.  ", tone: "warning" });
@@ -174,11 +168,9 @@ describe("platform settings", () => {
 
     const s = await admin.client.query(api.adminSettings.all, {});
     expect(s.inviteDays).toBe(10);
-    expect(s.tierLimits[1].perTx).toBe(1_500);
     const log = await t.run((ctx) => ctx.db.query("auditLog").collect());
     expect(log.filter((l) => l.action.startsWith("settings.")).map((l) => l.action)).toEqual([
       "settings.timers.inviteDays",
-      "settings.tiers.limits",
       "settings.site.banner",
     ]);
   });

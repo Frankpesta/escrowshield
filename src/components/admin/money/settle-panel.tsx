@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { Amount, FormDialog, Tag } from "./shared";
 
 type Kind = "release" | "refund" | "split";
-type Plan = { toSeller: string; toBuyer: string; overpayRefund: string; platformFee: string };
+type Plan = { toSeller: string; toBuyer: string; overpayRefund: string; platformFee: string; swap?: { symbol: string; toBuyer: string; toSeller: string } | null };
 
 export type SettlementRow = {
   id: Id<"settlements">;
@@ -18,6 +18,8 @@ export type SettlementRow = {
   label?: string;
   status: "pending" | "paid" | "cancelled";
   amount: string;
+  /** The row's own coin (a swap settles in two). */
+  symbol?: string;
   /** Legacy rows (before balances) were sent on-chain. */
   destination: string | null;
   destinationMemo: string | null;
@@ -35,6 +37,8 @@ const KIND_LABEL: Record<string, string> = {
   split_release: "Split: seller's balance",
   split_refund: "Split: buyer's balance",
   overpay_refund: "Buyer's balance (overpayment)",
+  swap_delivery: "Swap: coins to buyer's balance",
+  swap_return: "Swap: coins back to seller's balance",
 };
 
 const DECISION = {
@@ -85,7 +89,7 @@ export function SettlePanel({
               </Button>
             }
             title="Credit these amounts and settle the deal?"
-            description="Each amount goes into that party's EscrowShield balance at once and the deal closes. They can then request a withdrawal, which you approve separately."
+            description="Each amount goes into that party's Es-crow balance at once and the deal closes. They can then request a withdrawal, which you approve separately."
             fields={[]}
             submitLabel="Credit balances"
             success="Credited. The deal is settled."
@@ -127,6 +131,8 @@ export function SettlePanel({
                   {p.toSeller !== "0" && <Line k="Seller gets" v={<Amount value={p.toSeller} symbol={symbol} />} />}
                   {p.toBuyer !== "0" && <Line k="Buyer gets" v={<Amount value={p.toBuyer} symbol={symbol} />} />}
                   {p.overpayRefund !== "0" && <Line k="Overpay refund" v={<Amount value={p.overpayRefund} symbol={symbol} />} />}
+                  {p.swap && p.swap.toBuyer !== "0" && <Line k="Buyer gets (swap)" v={<Amount value={p.swap.toBuyer} symbol={p.swap.symbol} />} />}
+                  {p.swap && p.swap.toSeller !== "0" && <Line k="Seller gets back" v={<Amount value={p.swap.toSeller} symbol={p.swap.symbol} />} />}
                   <Line k="Platform keeps" v={<Amount value={p.platformFee} symbol={symbol} />} />
                 </dl>
               ) : (
@@ -151,8 +157,8 @@ export function SettlePanel({
               title={d.label}
               description={
                 k === "split"
-                  ? "The platform fee is taken first; the rest is split by the seller's share. Each side's share goes to their EscrowShield balance."
-                  : "This prepares the amounts. You then credit them to the parties' EscrowShield balances in a second step."
+                  ? "The platform fee is taken first; the rest is split by the seller's share. Each side's share goes to their Es-crow balance."
+                  : "This prepares the amounts. You then credit them to the parties' Es-crow balances in a second step."
               }
               fields={[
                 ...(k === "split"
@@ -188,7 +194,7 @@ function SettlementLine({ s, symbol, network }: { s: SettlementRow; symbol: stri
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-medium text-navy-900">{s.label ?? KIND_LABEL[s.kind] ?? s.kind}</span>
         <span className="flex items-center gap-2">
-          <Amount value={s.amount} symbol={symbol} className="font-semibold" />
+          <Amount value={s.amount} symbol={s.symbol ?? symbol} className="font-semibold" />
           <Tag tone={done ? "success" : "warning"}>{done ? (onChain ? "Sent" : "Credited") : "Prepared"}</Tag>
         </span>
       </div>

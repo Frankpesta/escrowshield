@@ -9,7 +9,7 @@ import { CtaBand, JsonLd, PageHero, Section, SectionHeading } from "@/components
 export const metadata: Metadata = {
   title: "How escrow works",
   description:
-    "Escrow, explained in five steps: agree terms, the buyer pays EscrowShield in crypto, the seller delivers, the buyer accepts, and our team releases the payout.",
+    "Escrow, explained in five steps: agree terms, the buyer pays Es-crow in crypto, the seller delivers, the buyer accepts, and our team releases the payout.",
   alternates: { canonical: "/how-it-works" },
 };
 
@@ -20,7 +20,7 @@ const SIDES = [
     seller: "Describe what you're selling, how you'll deliver it and the price in USD.",
   },
   {
-    step: "Buyer pays EscrowShield",
+    step: "Buyer pays Es-crow",
     buyer: "Send the quoted crypto to the address on your payment page, then click I've paid with the transaction hash.",
     seller: "Wait for Payment secured in your dashboard. Don't deliver before you see it there.",
   },
@@ -56,14 +56,14 @@ export default function HowItWorksPage() {
         data={{
           "@context": "https://schema.org",
           "@type": "HowTo",
-          name: "How to use EscrowShield crypto escrow",
+          name: "How to use Es-crow crypto escrow",
           step: GENERAL_STEPS.map((s, i) => ({ "@type": "HowToStep", position: i + 1, name: s.title, text: s.body })),
         }}
       />
       <PageHero
         eyebrow="How it works"
         title="Escrow, explained in five steps."
-        intro="When you buy from someone you don't know, one of you has to trust the other first. EscrowShield removes that risk. The buyer pays us, the seller delivers, and the money moves only when the deal is done."
+        intro="When you buy from someone you don't know, one of you has to trust the other first. Es-crow removes that risk. The buyer pays us, the seller delivers, and the money moves only when the deal is done."
         breadcrumbs={[{ href: "/how-it-works", label: "How it works" }]}
       />
 

@@ -4,11 +4,11 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { requireKyc } from "../../convex/lib/auth";
 import { expectCode, makeUser, setup, type T } from "./helpers";
+import { sentEmails } from "./emailStub";
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-12-02T12:00:00Z"));
-  delete process.env.RESEND_API_KEY;
 });
 afterEach(() => vi.useRealTimers());
 
@@ -78,7 +78,7 @@ describe("KYC submission", () => {
     const mine = await u.client.query(api.kyc.mine, {});
     expect(mine.latest?.status).toBe("pending");
     await t.finishAllScheduledFunctions(vi.runAllTimers);
-    const mail = await t.run((ctx) => ctx.db.query("emailOutbox").collect());
+    const mail = sentEmails();
     expect(mail.some((m) => m.to === "ada@example.com" && /received/.test(m.subject))).toBe(true);
   });
 

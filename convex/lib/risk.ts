@@ -1,6 +1,5 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { limitsFor } from "./tiers";
 import { applyTransition, canTransition } from "./transitions";
 import { alertAdmins } from "./notify";
 
@@ -24,6 +23,8 @@ export const RISK_RULES = {
 export type RiskRule = keyof typeof RISK_RULES;
 
 const DAY = 86_400_000;
+/** A deal above this from an account under a week old raises a risk flag ($5,000). */
+const NEW_ACCOUNT_LARGE_DEAL_CENTS = 500_000;
 const HOLD_REASON = "Automatic hold: a high-risk flag needs an admin review.";
 
 /** Loopback and private ranges are shared by everyone behind a proxy or on a dev machine. */
@@ -120,13 +121,12 @@ export async function checksAtLock(ctx: MutationCtx, tx: Doc<"transactions">) {
     if (await onWatchlist(ctx, addr)) await raiseRisk(ctx, "watchlist_address", { txId: tx._id }, { address: addr });
   }
 
-  // New account (under 7 days) with a deal over half of its per-deal limit.
+  // New account (under 7 days) with a large deal. There are no account limits, so flag it for a look.
   for (const id of [buyerId, sellerId]) {
     const u = await ctx.db.get(id);
     if (!u || now - u._creationTime >= 7 * DAY) continue;
-    const limits = await limitsFor(ctx, u);
-    if (limits && tx.priceUsdCents > limits.perTx * 50) {
-      await raiseRisk(ctx, "new_account_large_deal", { txId: tx._id, userId: id }, { priceUsdCents: tx.priceUsdCents, perTxUsd: limits.perTx });
+    if (tx.priceUsdCents > NEW_ACCOUNT_LARGE_DEAL_CENTS) {
+      await raiseRisk(ctx, "new_account_large_deal", { txId: tx._id, userId: id }, { priceUsdCents: tx.priceUsdCents });
     }
   }
 }

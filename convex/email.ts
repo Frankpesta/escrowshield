@@ -1,53 +1,23 @@
 import { v } from "convex/values";
-import { internalAction, internalMutation } from "./_generated/server";
-import { internal } from "./_generated/api";
+import { internalAction } from "./_generated/server";
 
 /**
- * Sends a transactional email through Resend when RESEND_API_KEY is set.
- * Without it (local dev), the email is stored in `emailOutbox` and logged,
- * so verification codes can be read from the Convex dashboard/logs.
+ * Sends a transactional email through Resend. RESEND_API_KEY and EMAIL_FROM
+ * must be set on the Convex deployment. Email content is never stored or
+ * logged; a failed send throws, so it shows in the Convex logs with the
+ * recipient and Resend's error only.
  */
 export const send = internalAction({
   args: { to: v.string(), subject: v.string(), text: v.string(), html: v.optional(v.string()) },
-  handler: async (ctx, args) => {
+  handler: async (_ctx, args) => {
     const apiKey = process.env.RESEND_API_KEY;
-    if (!apiKey) {
-      console.log(`[email:dev] to=${args.to} subject="${args.subject}"\n${args.text}`);
-      await ctx.runMutation(internal.email.record, { ...args, status: "logged" });
-      return;
-    }
-    const from = process.env.EMAIL_FROM ?? "EscrowShield <notifications@escrowshield.example>";
-    try {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from, to: [args.to], subject: args.subject, text: args.text, html: args.html }),
-      });
-      if (!res.ok) throw new Error(`Resend ${res.status}: ${await res.text()}`);
-      await ctx.runMutation(internal.email.record, { ...args, html: undefined, text: "[sent]", status: "sent" });
-    } catch (e) {
-      await ctx.runMutation(internal.email.record, {
-        ...args,
-        html: undefined,
-        text: "[failed]",
-        status: "failed",
-        error: String(e),
-      });
-      throw e;
-    }
-  },
-});
-
-export const record = internalMutation({
-  args: {
-    to: v.string(),
-    subject: v.string(),
-    text: v.string(),
-    html: v.optional(v.string()),
-    status: v.union(v.literal("logged"), v.literal("sent"), v.literal("failed")),
-    error: v.optional(v.string()),
-  },
-  handler: async (ctx, args) => {
-    await ctx.db.insert("emailOutbox", { ...args, at: Date.now() });
+    const from = process.env.EMAIL_FROM;
+    if (!apiKey || !from) throw new Error("Email is not configured: set RESEND_API_KEY and EMAIL_FROM on the Convex deployment");
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from, to: [args.to], subject: args.subject, text: args.text, html: args.html }),
+    });
+    if (!res.ok) throw new Error(`Resend ${res.status} sending to ${args.to}: ${await res.text()}`);
   },
 });

@@ -87,7 +87,6 @@ export const removeTestAccounts = internalMutation({
       await ctx.db.delete(u._id);
     }
     for (const t of await ctx.db.query("authTokens").collect()) if (t.email.endsWith("@example.com")) await ctx.db.delete(t._id);
-    for (const e of await ctx.db.query("emailOutbox").collect()) if (e.to.endsWith("@example.com")) await ctx.db.delete(e._id);
     for (const th of await ctx.db.query("authThrottle").collect()) await ctx.db.delete(th._id);
     return { removedUsers: users.length, removedDeals: deals };
   },

@@ -29,7 +29,6 @@ const SWITCHES = [
 
 const REASON = { name: "reason", label: "Reason (audit log)", kind: "textarea" as const };
 const num = (s: string | undefined) => Number((s ?? "").replace(/[,\s$%]/g, ""));
-const whole = (n: number) => n.toLocaleString("en-US");
 
 function KillSwitch() {
   const kill = useAuthedQuery(api.adminSettings.kill);
@@ -126,65 +125,6 @@ function DealRules({ s }: { s: All }) {
   );
 }
 
-function TierLimits({ s }: { s: All }) {
-  const update = useMutation(api.adminSettings.update);
-  return (
-    <Card title="Account tier limits" description="USD limits per account tier. Tier 4 limits are set per user in Users.">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b text-left text-xs tracking-wide text-muted-foreground uppercase">
-              <th className="py-2 pr-4 font-medium">Tier</th>
-              <th className="py-2 pr-4 text-right font-medium">Per deal</th>
-              <th className="py-2 pr-4 text-right font-medium">Held at once</th>
-              <th className="py-2 pr-4 text-right font-medium">30-day volume</th>
-              <th className="py-2" />
-            </tr>
-          </thead>
-          <tbody>
-            {[1, 2, 3].map((tier) => {
-              const l = s.tierLimits[tier];
-              return (
-                <tr key={tier} className="border-b last:border-0">
-                  <td className="py-3 pr-4 font-medium text-navy-900">Tier {tier}</td>
-                  <td className="py-3 pr-4 text-right tabular-nums">${whole(l.perTx)}</td>
-                  <td className="py-3 pr-4 text-right tabular-nums">${whole(l.held)}</td>
-                  <td className="py-3 pr-4 text-right tabular-nums">${whole(l.monthly)}</td>
-                  <td className="py-3 text-right">
-                    <FormDialog
-                      trigger={
-                        <Button variant="ghost" size="sm">
-                          Edit
-                        </Button>
-                      }
-                      title={`Tier ${tier} limits (USD)`}
-                      description="Whole dollars. Each limit must be at least the one before it, and at least the lower tier's."
-                      fields={[
-                        { name: "perTx", label: "Per deal", defaultValue: String(l.perTx), inputMode: "decimal" },
-                        { name: "held", label: "Held at once", defaultValue: String(l.held), inputMode: "decimal" },
-                        { name: "monthly", label: "30-day volume", defaultValue: String(l.monthly), inputMode: "decimal" },
-                        REASON,
-                      ]}
-                      submitLabel="Save limits"
-                      success={`Tier ${tier} limits saved`}
-                      onSubmit={(v) =>
-                        update({
-                          key: "tiers.limits",
-                          value: { ...s.tierLimits, [tier]: { perTx: num(v.perTx), held: num(v.held), monthly: num(v.monthly) } },
-                          reason: v.reason!,
-                        })
-                      }
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </Card>
-  );
-}
 
 function SiteBannerCard({ s }: { s: All }) {
   const update = useMutation(api.adminSettings.update);
@@ -339,7 +279,6 @@ export function PlatformSettings() {
       ) : (
         <>
           <DealRules s={s} />
-          <TierLimits s={s} />
           <SiteBannerCard s={s} />
         </>
       )}

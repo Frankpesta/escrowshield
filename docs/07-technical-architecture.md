@@ -1,8 +1,8 @@
-# EscrowShield — 7. Technical architecture
+# Es-crow — 7. Technical architecture
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
-EscrowShield runs as one Next.js app on Vercel with Convex as the database and backend. A third-party custody/wallet provider handles keys, deposit addresses, deposit detection and payouts; the platform never holds private keys on its own servers.
+Es-crow runs as one Next.js app on Vercel with Convex as the database and backend. A third-party custody/wallet provider handles keys, deposit addresses, deposit detection and payouts; the platform never holds private keys on its own servers.
 
 ## Stack
 

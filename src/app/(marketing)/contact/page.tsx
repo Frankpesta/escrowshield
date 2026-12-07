@@ -6,7 +6,7 @@ import { PageHero, Section } from "@/components/marketing/primitives";
 
 export const metadata: Metadata = {
   title: "Contact us",
-  description: "Get in touch with the EscrowShield team about a transaction, your account, or to report a scam.",
+  description: "Get in touch with the Es-crow team about a transaction, your account, or to report a scam.",
   alternates: { canonical: "/contact" },
 };
 
@@ -28,7 +28,7 @@ export default function ContactPage() {
             <div className="rounded-2xl border bg-white p-5">
               <Clock className="size-5 text-emerald-600" />
               <p className="mt-3 font-heading font-semibold text-navy-900">Response time</p>
-              <p className="mt-1 text-sm text-muted-foreground">We usually reply within [RESPONSE TIME], [SUPPORT HOURS].</p>
+              <p className="mt-1 text-sm text-muted-foreground">We reply by email as soon as we can. Include your transaction reference so we can find it quickly.</p>
             </div>
             <div className="rounded-2xl border bg-white p-5">
               <BookOpen className="size-5 text-emerald-600" />

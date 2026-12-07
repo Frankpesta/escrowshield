@@ -64,7 +64,7 @@ export function DisputeThread({ txId }: { txId: Id<"transactions"> }) {
 }
 
 function Item({ who, at, title, text, files = [] }: { who: "you" | "them" | "admin"; at: number; title?: string; text: string; files?: { id: string; fileName: string; url: string | null }[] }) {
-  const name = who === "you" ? "You" : who === "admin" ? "EscrowShield team" : "The other party";
+  const name = who === "you" ? "You" : who === "admin" ? "Es-crow team" : "The other party";
   return (
     <li className={cn("rounded-lg border bg-white p-3", who === "admin" && "border-emerald-300 bg-emerald-50")}>
       <p className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted-foreground">

@@ -1,8 +1,8 @@
-# EscrowShield — 16. Authentication (custom)
+# Es-crow — 16. Authentication (custom)
 
-> Part of the EscrowShield product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
+> Part of the Es-crow product & build documentation (Dec 2026). The four canvas designs (landing, user dashboard, transaction detail, admin dashboard) are a visual guide only — every page and screen specified in these documents is to be built in full, following the same design language.
 
-EscrowShield uses its own authentication system: email + password, email verification and server-side sessions, with no hosted auth provider and no 2FA. All credentials and sessions live in Convex. Next.js route handlers handle the browser side: cookies, redirects and bot checks. The cryptography uses small, well-reviewed libraries rather than code written from scratch.
+Es-crow uses its own authentication system: email + password, email verification and server-side sessions, with no hosted auth provider and no 2FA. All credentials and sessions live in Convex. Next.js route handlers handle the browser side: cookies, redirects and bot checks. The cryptography uses small, well-reviewed libraries rather than code written from scratch.
 
 ## Design principles
 

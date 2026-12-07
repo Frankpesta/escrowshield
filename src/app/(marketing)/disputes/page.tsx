@@ -6,7 +6,7 @@ import { Callout, CtaBand, PageHero, Section, SectionHeading } from "@/component
 export const metadata: Metadata = {
   title: "How disputes work",
   description:
-    "When you can open a dispute on EscrowShield, what evidence helps, how long it takes, and how our team decides to release, refund or split the payment.",
+    "When you can open a dispute on Es-crow, what evidence helps, how long it takes, and how our team decides to release, refund or split the payment.",
   alternates: { canonical: "/disputes" },
 };
 
@@ -82,7 +82,7 @@ export default function DisputesPage() {
               {[
                 { icon: ShieldCheck, t: "Release", b: "The seller delivered what was agreed. The payment is released to the seller." },
                 { icon: Scale, t: "Split", b: "Part of the deal was delivered. The payment is divided between buyer and seller in the amounts we decide." },
-                { icon: ShieldCheck, t: "Refund", b: "The seller didn't deliver what was agreed. The buyer is refunded to their EscrowShield balance." },
+                { icon: ShieldCheck, t: "Refund", b: "The seller didn't deliver what was agreed. The buyer is refunded to their Es-crow balance." },
               ].map((o) => (
                 <div key={o.t} className="flex gap-4 rounded-2xl border bg-white p-5">
                   <o.icon className="mt-0.5 size-6 shrink-0 text-emerald-600" />

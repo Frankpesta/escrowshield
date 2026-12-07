@@ -81,18 +81,31 @@ export async function settleContext(ctx: QueryCtx, tx: Doc<"transactions">): Pro
 }
 
 /** Preview of each allowed decision, formatted for display. Split preview is 50/50. */
-export function previewPlans(tx: Doc<"transactions">, c: SettleContext) {
-  const fmt = (p: SettlePlan) => ({
+export async function previewPlans(ctx: QueryCtx, tx: Doc<"transactions">, c: SettleContext) {
+  // Two-sided swap: the seller's deposited coins settle too (to the buyer on release, back on refund).
+  const dep = tx.sellerDeposit;
+  const depReceived = BigInt(dep?.received ?? "0");
+  const swapAsset = dep && depReceived > 0n ? await loadAsset(ctx, dep.assetKey) : null;
+  const swapFor = (k: SettleKind) => {
+    if (!dep || !swapAsset) return null;
+    const due = BigInt(dep.amountDue);
+    const f = (x: bigint) => formatUnits(x, swapAsset.decimals);
+    if (k === "release") return { symbol: swapAsset.symbol, toBuyer: f(due < depReceived ? due : depReceived), toSeller: f(depReceived > due ? depReceived - due : 0n) };
+    return { symbol: swapAsset.symbol, toBuyer: "0", toSeller: f(depReceived) };
+  };
+  const fmt = (p: SettlePlan, k: SettleKind) => ({
     toSeller: formatUnits(p.toSeller, c.asset.decimals),
     toBuyer: formatUnits(p.toBuyer, c.asset.decimals),
     overpayRefund: formatUnits(p.overpayRefund, c.asset.decimals),
     platformFee: formatUnits(p.platformFee, c.asset.decimals),
+    swap: swapFor(k),
   });
   const out: Partial<Record<SettleKind, ReturnType<typeof fmt>>> = {};
   if (c.received <= 0n) return out;
   for (const k of settleKindsFor(tx.status)) {
+    if (k === "split" && swapAsset) continue; // a swap can't be split once the seller's coins are in
     try {
-      out[k] = fmt(planSettlement(k, c, 5_000));
+      out[k] = fmt(planSettlement(k, c, 5_000), k);
     } catch {
       // e.g. release on an underpaid deal: not offered
     }
@@ -118,6 +131,18 @@ export function settlementView(s: Doc<"settlements">, asset: Doc<"assets">) {
     createdAt: s.createdAt,
     paidAt: s.paidAt ?? null,
   };
+}
+
+/** Settlement rows formatted with each row's own asset (a swap settles in two coins). */
+export async function viewSettlements(ctx: QueryCtx, rows: Doc<"settlements">[]) {
+  const assets = new Map<string, Doc<"assets">>();
+  const out = [];
+  for (const s of rows) {
+    if (!assets.has(s.assetKey)) assets.set(s.assetKey, await loadAsset(ctx, s.assetKey));
+    const asset = assets.get(s.assetKey)!;
+    out.push({ ...settlementView(s, asset), symbol: asset.symbol });
+  }
+  return out;
 }
 
 /** Spec §10: no admin can act on a transaction they're a party to (via a linked personal account). */

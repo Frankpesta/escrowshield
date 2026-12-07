@@ -43,7 +43,7 @@ export function validateKycDetails(d: KycDetails, now: Date): Partial<Record<key
   }
   const age = ageOn(d.dateOfBirth, now);
   if (age === null || age > 120) errors.dateOfBirth = "Enter a valid date of birth.";
-  else if (age < 18) errors.dateOfBirth = "You must be at least 18 to use EscrowShield.";
+  else if (age < 18) errors.dateOfBirth = "You must be at least 18 to use Es-crow.";
   if (!isCountryCode(d.country)) errors.country = "Choose your country of residence.";
   const addr = d.addressLine.trim();
   if (addr.length < 3 || addr.length > 200) errors.addressLine = "Enter your street address.";

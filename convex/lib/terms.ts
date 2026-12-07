@@ -8,7 +8,8 @@ import { PLACEHOLDER_ADDRESS, validateTermsInput } from "./txRules";
 import { assertNotMaintenance, getSetting } from "./settings";
 
 export const feePayerV = v.union(v.literal("buyer"), v.literal("seller"), v.literal("split"));
-export const swapInputV = v.object({ assetSymbol: v.string(), network: v.string(), amount: v.string() });
+/** Swap terms: the coin the seller deposits into escrow (`assetKey`, a platform asset) and how much. */
+export const swapInputV = v.object({ assetKey: v.optional(v.string()), assetSymbol: v.string(), network: v.string(), amount: v.string() });
 
 /** The negotiable terms. Each version stores a snapshot of exactly these fields. */
 export const termsV = v.object({
@@ -34,6 +35,7 @@ export function snapshotOf(tx: Doc<"transactions">): TermsInput {
     feePayer: tx.feePayer,
     deliveryWindowDays: tx.deliveryWindowDays,
     swapDetails: tx.swapDetails && {
+      assetKey: tx.swapDetails.assetKey,
       assetSymbol: tx.swapDetails.assetSymbol,
       network: tx.swapDetails.network,
       amount: tx.swapDetails.amount,
@@ -52,7 +54,12 @@ export function normalizeTerms(t: TermsInput): TermsInput & { feePayer: typeof F
     description: t.description.trim(),
     swapDetails:
       t.category === "crypto_swap" && t.swapDetails
-        ? { assetSymbol: t.swapDetails.assetSymbol.trim().toUpperCase(), network: t.swapDetails.network.trim(), amount: t.swapDetails.amount.trim() }
+        ? {
+            assetKey: t.swapDetails.assetKey?.trim() || undefined,
+            assetSymbol: t.swapDetails.assetSymbol.trim().toUpperCase(),
+            network: t.swapDetails.network.trim(),
+            amount: t.swapDetails.amount.trim(),
+          }
         : undefined,
   };
 }
@@ -77,7 +84,7 @@ export async function loadAsset(ctx: QueryCtx, key: string): Promise<Doc<"assets
  * Full validation of a set of terms, returning the asset and fee breakdown.
  * Used when sending, countering and accepting (drafts are validated loosely).
  */
-export async function checkTerms(ctx: QueryCtx, t: TermsInput): Promise<{ asset: Doc<"assets">; fees: FeeBreakdown }> {
+export async function checkTerms(ctx: QueryCtx, t: TermsInput): Promise<{ asset: Doc<"assets">; fees: FeeBreakdown; swapAsset?: Doc<"assets"> }> {
   const err = validateTermsInput(t);
   if (err) fail("INVALID", err);
   if (!Number.isInteger(t.priceUsdCents) || t.priceUsdCents <= 0) fail("INVALID", "Enter a price in USD.");
@@ -90,7 +97,24 @@ export async function checkTerms(ctx: QueryCtx, t: TermsInput): Promise<{ asset:
   }
   const fees = computeFees(activeTiers(await ctx.db.query("feeTiers").collect()), t.priceUsdCents, t.feePayer ?? FEE_PAYER);
   if (!fees) fail("INVALID", "No fee tier covers this price.");
-  return { asset, fees };
+  const swapAsset = t.category === "crypto_swap" ? await checkSwap(ctx, t, asset) : undefined;
+  return { asset, fees, swapAsset };
+}
+
+/**
+ * Two-sided swaps (money model v3): the swap coin must be a usable platform asset, because the
+ * seller deposits it into escrow. Symbol and network must match it; the amount must fit its decimals.
+ */
+async function checkSwap(ctx: QueryCtx, t: TermsInput, payAsset: Doc<"assets">): Promise<Doc<"assets">> {
+  const s = t.swapDetails;
+  if (!s?.assetKey) fail("INVALID", "Choose the coin the seller will deposit.");
+  const swapAsset = await ctx.db.query("assets").withIndex("by_key", (q) => q.eq("key", s.assetKey!)).unique();
+  if (!swapAsset || !assetUsable(swapAsset)) fail("ASSET_UNAVAILABLE", "That coin isn't available for swaps right now.");
+  if (swapAsset.key === payAsset.key) fail("INVALID", "The buyer's payment and the seller's coin must be different.");
+  if (swapAsset.symbol !== s.assetSymbol || swapAsset.network !== s.network) fail("INVALID", "The swap coin details don't match. Choose the coin again.");
+  const decimals = s.amount.split(".")[1]?.length ?? 0;
+  if (decimals > swapAsset.decimals) fail("INVALID", `${swapAsset.symbol} has at most ${swapAsset.decimals} decimals.`);
+  return swapAsset;
 }
 
 export async function assertNewDealsOpen(ctx: QueryCtx) {

@@ -4,9 +4,8 @@ import type { Id } from "./_generated/dataModel";
 import { fail, requireAdmin } from "./lib/auth";
 import { audit, requireReason } from "./lib/audit";
 import { RISK_RULES, type RiskRule } from "./lib/risk";
-import { TIER_NAMES } from "./lib/tiers";
 
-/** Risk & watchlist module (spec §6.8 / §10, plan M6), plus manual tier changes. */
+/** Risk & watchlist module (spec §6.8 / §10, plan M6). */
 
 export const events = query({
   args: { resolved: v.boolean(), limit: v.optional(v.number()) },
@@ -96,41 +95,5 @@ export const removeWatch = mutation({
     if (!w) fail("NOT_FOUND", "Entry not found.");
     await ctx.db.delete(w._id);
     await audit(ctx, admin, { action: "watchlist.remove", entityType: "watchlist", entityId: w._id, before: { address: w.address, note: w.note }, reason });
-  },
-});
-
-/** Raise or lower a user's tier (tier 4 = custom limits). KYC must be approved for tier 1+. */
-export const setTier = mutation({
-  args: {
-    userId: v.id("users"),
-    tier: v.number(),
-    customLimits: v.optional(v.object({ perTx: v.number(), held: v.number(), monthly: v.number() })),
-    reason: v.string(),
-  },
-  handler: async (ctx, a) => {
-    const admin = await requireAdmin(ctx);
-    const reason = requireReason(a.reason);
-    const u = await ctx.db.get(a.userId);
-    if (!u || u.isAdminAccount) fail("NOT_FOUND", "User not found.");
-    if (admin.admin.linkedUserIds.includes(u._id)) fail("OWN_DEAL", "Another admin has to change your own account's tier.");
-    if (![1, 2, 3, 4].includes(a.tier)) fail("INVALID", "Tier must be 1 to 4.");
-    if (u.kycStatus !== "approved") fail("INVALID_STATE", "The user's identity must be verified first.");
-    let customLimits = undefined;
-    if (a.tier === 4) {
-      const l = a.customLimits;
-      if (!l || ![l.perTx, l.held, l.monthly].every((n) => Number.isInteger(n) && n > 0 && n <= 10_000_000)) fail("INVALID", "Set whole-dollar custom limits above zero.");
-      if (l.perTx > l.held || l.held > l.monthly) fail("INVALID", "Limits must grow: per deal ≤ held at once ≤ monthly.");
-      customLimits = l;
-    }
-    await ctx.db.patch(u._id, { tier: a.tier, customLimits, updatedAt: Date.now() });
-    await audit(ctx, admin, { action: "user.set_tier", entityType: "user", entityId: u._id, before: { tier: u.tier, customLimits: u.customLimits }, after: { tier: a.tier, customLimits }, reason });
-    await ctx.db.insert("notifications", {
-      userId: u._id,
-      type: "tier_changed",
-      title: `Your account is now Tier ${a.tier} (${TIER_NAMES[a.tier]})`,
-      body: "Our team updated your account limits. See Account limits for the new numbers.",
-      link: "/app/limits",
-      at: Date.now(),
-    });
   },
 });

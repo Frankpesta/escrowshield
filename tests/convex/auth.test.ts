@@ -5,6 +5,7 @@ import schema from "../../convex/schema";
 import { api, internal } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { SESSION, TIME } from "../../convex/lib/constants";
+import { sentEmails } from "./emailStub";
 
 const modules = import.meta.glob("../../convex/**/*.ts");
 const FAKE_HASH = "$argon2id$v=19$m=19456,t=2,p=1$fake$fake";
@@ -15,7 +16,6 @@ function setup() {
 
 beforeEach(() => {
   vi.useFakeTimers();
-  delete process.env.RESEND_API_KEY;
   process.env.AUTH_INTERNAL_SECRET = "test-secret";
 });
 afterEach(() => vi.useRealTimers());
@@ -24,8 +24,8 @@ type T = ReturnType<typeof setup>;
 
 async function latestCode(t: T, email: string) {
   await t.finishAllScheduledFunctions(vi.runAllTimers);
-  const rows = await t.run((ctx) => ctx.db.query("emailOutbox").collect());
-  const mine = rows.filter((r) => r.to === email && /is your EscrowShield code/.test(r.subject));
+  const rows = sentEmails();
+  const mine = rows.filter((r) => r.to === email && /is your Es-crow code/.test(r.subject));
   return mine.at(-1)?.subject.slice(0, 6);
 }
 
@@ -173,7 +173,7 @@ describe("brute-force protection", () => {
     expect(Math.abs(ctx2.blockedUntil! - Date.now() - 30 * TIME.MINUTE)).toBeLessThan(1000);
 
     await t.finishAllScheduledFunctions(vi.runAllTimers);
-    const mails = await t.run((ctx) => ctx.db.query("emailOutbox").collect());
+    const mails = sentEmails();
     expect(mails.some((m) => m.subject.includes("locked"))).toBe(true);
   });
 

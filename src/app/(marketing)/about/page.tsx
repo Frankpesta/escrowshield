@@ -3,8 +3,8 @@ import Link from "next/link";
 import { CtaBand, PageHero, Section, SectionHeading } from "@/components/marketing/primitives";
 
 export const metadata: Metadata = {
-  title: "About EscrowShield",
-  description: "Why EscrowShield exists, how we operate, and how to reach us.",
+  title: "About Es-crow",
+  description: "Why Es-crow exists, how we operate, and how to reach us.",
   alternates: { canonical: "/about" },
 };
 
@@ -20,7 +20,7 @@ export default function AboutPage() {
       <PageHero
         eyebrow="About"
         title="Making deals between strangers safe."
-        intro="Crypto lets anyone pay anyone, anywhere. It doesn't stop either side from walking away with the money. EscrowShield exists to fix that for digital deals."
+        intro="Crypto lets anyone pay anyone, anywhere. It doesn't stop either side from walking away with the money. Es-crow exists to fix that for digital deals."
         breadcrumbs={[{ href: "/about", label: "About" }]}
       />
       <Section>
@@ -31,7 +31,10 @@ export default function AboutPage() {
               Buying a domain, a licence or a business from someone you&apos;ve never met shouldn&apos;t require a leap of faith.
               We hold the buyer&apos;s payment, make sure the seller delivers, and only then release the money.
             </p>
-            <p>[COMPANY STORY: founding, team and location to be supplied.]</p>
+            <p>
+              Es-crow is built for people who trade digital assets online. Every payment, release, refund and withdrawal is
+              checked by a person on our team, and every decision is recorded.
+            </p>
           </div>
           <div className="space-y-4">
             <SectionHeading eyebrow="How we operate" title="Accountable by design." />
@@ -44,9 +47,8 @@ export default function AboutPage() {
               ))}
             </ul>
             <div className="rounded-2xl bg-surface p-5 text-sm text-muted-foreground">
-              <p className="font-semibold text-navy-900">Company details</p>
-              <p className="mt-1">[COMPANY LEGAL NAME] · [REGISTRATION NUMBER] · [REGISTERED ADDRESS, JURISDICTION]</p>
-              <p className="mt-2">
+              <p className="font-semibold text-navy-900">Es-crow</p>
+              <p className="mt-1">
                 Questions?{" "}
                 <Link href="/contact" className="font-medium text-emerald-700 hover:underline">
                   Contact us

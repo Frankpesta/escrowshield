@@ -6,7 +6,7 @@ import { formatUsdCents } from "@/lib/format";
 
 export const metadata: Metadata = {
   title: "Supported crypto",
-  description: "The cryptocurrencies and networks you can use on EscrowShield, with minimum and maximum deal sizes for each.",
+  description: "The cryptocurrencies and networks you can use on Es-crow, with minimum and maximum deal sizes for each.",
   alternates: { canonical: "/supported-crypto" },
 };
 

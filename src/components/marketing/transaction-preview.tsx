@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 const EVENTS = [
   { label: "Terms accepted by both sides", time: "Mon 09:12", done: true },
-  { label: "Payment confirmed by EscrowShield", time: "Mon 09:41", done: true, mono: "0.0412 BTC" },
+  { label: "Payment confirmed by Es-crow", time: "Mon 09:41", done: true, mono: "0.0412 BTC" },
   { label: "Domain pushed — proof uploaded", time: "Mon 14:05", done: true },
   { label: "Buyer accepted the delivery", time: "Tue 10:30", done: true },
   { label: "Payout approved by our team", time: "In review", done: false },

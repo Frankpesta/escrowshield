@@ -207,7 +207,7 @@ export function AssetsAdmin() {
                     </Button>
                   }
                   title={`Deal size limits: ${a.symbol} on ${a.network}`}
-                  description="In US dollars. Applies to new deals; account tier limits still apply on top."
+                  description="In US dollars. Applies to new deals."
                   fields={[
                     { name: "min", label: "Minimum deal (USD)", defaultValue: String(a.minUsdCents / 100), inputMode: "decimal" },
                     { name: "max", label: "Maximum deal (USD)", defaultValue: String(a.maxUsdCents / 100), inputMode: "decimal" },

@@ -189,7 +189,7 @@ function TicketItem({ t, open, onToggle }: { t: Ticket; open: boolean; onToggle:
           {[{ by: "user" as const, body: t.message, at: t.createdAt }, ...t.replies].map((m, i) => (
             <div key={i} className={cn("rounded-xl p-3 text-sm", m.by === "admin" ? "bg-emerald-50 text-navy-900 sm:mr-8" : "bg-muted/60 sm:ml-8")}>
               <p className="mb-1 text-xs text-muted-foreground">
-                {m.by === "admin" ? "EscrowShield support" : "You"} · {fmtDateTime(m.at)}
+                {m.by === "admin" ? "Es-crow support" : "You"} · {fmtDateTime(m.at)}
               </p>
               <p className="whitespace-pre-wrap">{m.body}</p>
             </div>

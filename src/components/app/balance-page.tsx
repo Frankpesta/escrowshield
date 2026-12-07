@@ -88,7 +88,7 @@ function WithdrawDialog({ b }: { b: Bal }) {
               Withdraw {b.symbol} <span className="font-normal text-muted-foreground">· {networkShort(b.network)}</span>
             </DialogTitle>
             <DialogDescription>
-              {b.available} {b.symbol} available. Our team sends every withdrawal by hand, usually within [REVIEW TIME]. The blockchain network fee is deducted from the amount.
+              {b.available} {b.symbol} available.
             </DialogDescription>
           </DialogHeader>
 
@@ -184,7 +184,7 @@ const W_STATUS = {
   cancelled: { label: "Cancelled", tone: "bg-slate-100 text-slate-700 ring-slate-200" },
 } as const;
 
-const CREDIT_LABEL: Record<string, string> = { deal_payout: "Payment received", deal_refund: "Refund", overpay_refund: "Overpayment returned" };
+const CREDIT_LABEL: Record<string, string> = { deal_payout: "Payment received", deal_refund: "Refund", overpay_refund: "Overpayment returned", swap_received: "Swap coins received", swap_returned: "Swap coins returned" };
 
 function History() {
   const h = useAuthedQuery(api.withdrawals.history);

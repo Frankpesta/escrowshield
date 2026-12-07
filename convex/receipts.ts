@@ -1,3 +1,4 @@
+import type { Doc } from "./_generated/dataModel";
 import { v } from "convex/values";
 import { query } from "./_generated/server";
 import { fail } from "./lib/auth";
@@ -30,24 +31,33 @@ export const forTx = query({
     const at = (type: string) => events.find((e) => e.type === type)?.at ?? null;
     const lastAt = (types: string[]) => events.filter((e) => types.includes(e.type)).at(-1)?.at ?? null;
 
-    const settlements = (
+    const rowAssets = new Map<string, Doc<"assets">>([[asset.key, asset]]);
+    const paidRows = (
       await ctx.db
         .query("settlements")
         .withIndex("by_tx_kind", (q) => q.eq("txId", tx._id))
         .collect()
     )
-      .filter((s) => s.status === "paid")
-      .map((s) => {
-        const toSeller = s.kind === "release" || s.kind === "split_release";
+      .filter((s) => s.status === "paid");
+    for (const s of paidRows) {
+      if (!rowAssets.has(s.assetKey)) {
+        const a = await ctx.db.query("assets").withIndex("by_key", (q) => q.eq("key", s.assetKey)).unique();
+        if (a) rowAssets.set(s.assetKey, a);
+      }
+    }
+    const settlements = paidRows.map((s) => {
+        const ra = rowAssets.get(s.assetKey) ?? asset;
+        const toSeller = s.kind === "release" || s.kind === "split_release" || s.kind === "swap_return";
         const mine = (toSeller && p.role === "seller") || (!toSeller && p.role === "buyer");
         return {
           kind: s.kind,
           to: toSeller ? ("seller" as const) : ("buyer" as const),
-          amount: formatUnits(s.amount, asset.decimals),
+          amount: formatUnits(s.amount, ra.decimals),
+          symbol: ra.symbol,
           // Money model v3: credited to the in-app balance (no on-chain hash). Older rows were sent on-chain.
           toBalance: !s.txHash,
           txHash: s.txHash ?? null,
-          txUrl: s.txHash ? asset.explorerTxUrl.replace("{hash}", s.txHash) : null,
+          txUrl: s.txHash ? ra.explorerTxUrl.replace("{hash}", s.txHash) : null,
           destination: mine ? (s.destination ?? null) : null,
           paidAt: s.paidAt ?? null,
         };

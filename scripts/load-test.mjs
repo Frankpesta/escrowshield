@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * EscrowShield load test (plan M8). Drives what anonymous visitors hit hardest: public pages
+ * Es-crow load test (plan M8). Drives what anonymous visitors hit hardest: public pages
  * on the Next.js site and the public Convex queries behind the fee calculator, prices and help
  * search. Signed-in flows are rate limited by design and are covered by the convex-test suite.
  *
@@ -71,7 +71,7 @@ async function user(deadline) {
   while (Date.now() < deadline) {
     const path = pick(PAGES);
     await timed(`page ${path}`, async () => {
-      const res = await fetch(site + path, { headers: { "User-Agent": "escrowshield-load-test" } });
+      const res = await fetch(site + path, { headers: { "User-Agent": "es-crow-load-test" } });
       await res.arrayBuffer();
       if (!res.ok) throw new Error(String(res.status));
     });

@@ -1,7 +1,7 @@
 "use client";
 
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { SessionKind } from "@/lib/auth/config";
 
 const clients: Partial<Record<SessionKind, ConvexReactClient>> = {};
@@ -57,6 +57,21 @@ function useSessionAuth(kind: SessionKind) {
   });
   const cache = useRef<Cached>(null);
   const signedOut = useRef(false);
+
+  /*
+   * Next 16 (cacheComponents) keeps a route mounted but hidden (React <Activity>) when you
+   * navigate away, and restores its state when you come back. Without this, a console left in
+   * the "signed out" state would bounce you to the login page right after a successful login.
+   * So: whenever this tree is hidden, forget the session and go back to "checking"; when it is
+   * shown again, the effect below fetches a fresh token before anything decides to redirect.
+   */
+  useLayoutEffect(() => {
+    signedOut.current = false;
+    return () => {
+      cache.current = null;
+      setState({ isLoading: true, isAuthenticated: false });
+    };
+  }, []);
 
   useEffect(() => {
     const onSignOut = () => {
