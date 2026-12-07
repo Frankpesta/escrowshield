@@ -2,6 +2,7 @@ import { SiteFooter } from "@/components/marketing/site-footer";
 import { SiteHeader } from "@/components/marketing/site-header";
 import { SiteBanner } from "@/components/marketing/site-banner";
 import { PublicConvexProvider } from "@/components/providers/public-convex-provider";
+import { LiveChat } from "@/components/shared/live-chat";
 
 export default function MarketingLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -15,6 +16,7 @@ export default function MarketingLayout({ children }: { children: React.ReactNod
         {children}
       </main>
       <SiteFooter />
+      <LiveChat />
     </PublicConvexProvider>
   );
 }

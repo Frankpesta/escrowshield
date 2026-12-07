@@ -1,7 +1,7 @@
 "use client";
 
 import { ConvexProviderWithAuth, ConvexReactClient } from "convex/react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { SessionKind } from "@/lib/auth/config";
 
 const clients: Partial<Record<SessionKind, ConvexReactClient>> = {};
@@ -116,12 +116,24 @@ function useSessionAuth(kind: SessionKind) {
 const useUserAuth = () => useSessionAuth("user");
 const useAdminAuth = () => useSessionAuth("admin");
 
+const noop = () => {};
+const EndSessionContext = createContext<() => void>(noop);
+
+/**
+ * Called when the server reports the session is gone (UNAUTHENTICATED) while this tab still
+ * holds a valid JWT: marks the tab signed out, so the layout redirects to sign-in.
+ */
+export const useEndSession = () => useContext(EndSessionContext);
+
 export function ConvexAuthProvider({ kind, children }: { kind: SessionKind; children: ReactNode }) {
   const client = getClient(kind);
+  const endSession = useCallback(() => beginSignOut(kind), [kind]);
   return (
-    <ConvexProviderWithAuth client={client} useAuth={kind === "admin" ? useAdminAuth : useUserAuth}>
-      {children}
-    </ConvexProviderWithAuth>
+    <EndSessionContext.Provider value={endSession}>
+      <ConvexProviderWithAuth client={client} useAuth={kind === "admin" ? useAdminAuth : useUserAuth}>
+        {children}
+      </ConvexProviderWithAuth>
+    </EndSessionContext.Provider>
   );
 }
 
