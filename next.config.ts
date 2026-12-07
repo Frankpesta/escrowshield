@@ -23,19 +23,24 @@ function convexOrigins() {
  * page to render dynamically and drop the static shells. Inline scripts stay allowed, so XSS
  * defence rests on React escaping and on never rendering raw HTML (chat is text, CMS Markdown
  * never emits HTML). This policy still blocks third-party scripts, framing, plugins, <base>
- * hijacking and connections to anything but this site, Convex and Turnstile.
+ * hijacking and connections to anything but this site, Convex, Turnstile and the Smartsupp
+ * live-chat widget.
  */
 function csp() {
   const convex = convexOrigins();
   const turnstile = "https://challenges.cloudflare.com";
+  // Smartsupp live chat: loader, widget bundle, API/websocket, uploaded files and avatars.
+  const chat = ["https://*.smartsupp.com", "https://*.smartsuppchat.com", "https://*.smartsuppcdn.com"];
+  const chatWs = ["wss://*.smartsupp.com", "wss://*.smartsuppchat.com"];
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
-    "script-src": ["'self'", "'unsafe-inline'", turnstile, ...(isDev ? ["'unsafe-eval'"] : [])],
-    "style-src": ["'self'", "'unsafe-inline'"],
-    "img-src": ["'self'", "data:", "blob:", ...convex.http],
-    "font-src": ["'self'", "data:"],
-    "connect-src": ["'self'", ...convex.http, ...convex.ws, ...(isDev ? ["ws://localhost:*", "ws://127.0.0.1:*"] : [])],
-    "frame-src": ["'self'", "blob:", turnstile],
+    "script-src": ["'self'", "'unsafe-inline'", turnstile, ...chat, ...(isDev ? ["'unsafe-eval'"] : [])],
+    "style-src": ["'self'", "'unsafe-inline'", ...chat],
+    "img-src": ["'self'", "data:", "blob:", ...convex.http, ...chat],
+    "font-src": ["'self'", "data:", ...chat],
+    "media-src": ["'self'", ...chat],
+    "connect-src": ["'self'", ...convex.http, ...convex.ws, ...chat, ...chatWs, ...(isDev ? ["ws://localhost:*", "ws://127.0.0.1:*"] : [])],
+    "frame-src": ["'self'", "blob:", turnstile, ...chat],
     "worker-src": ["'self'", "blob:"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
