@@ -175,12 +175,15 @@ function DocViewer({
         const tok = await fetch("/api/auth/token?kind=admin", { cache: "no-store" });
         if (!tok.ok) throw new Error("session");
         const { jwt } = (await tok.json()) as { jwt: string };
-        const site = process.env.NEXT_PUBLIC_CONVEX_SITE_URL!;
+        const site =
+          process.env.NEXT_PUBLIC_CONVEX_SITE_URL ?? (process.env.NEXT_PUBLIC_CONVEX_URL ?? "").replace(/\.convex\.cloud$/, ".convex.site");
         const res = await fetch(`${site}/kyc/file?id=${submissionId}&doc=${doc}`, { headers: { Authorization: `Bearer ${jwt}` } });
-        if (!res.ok) throw new Error(String(res.status));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         url = URL.createObjectURL(await res.blob());
         if (!cancelled) setState({ url });
-      } catch {
+      } catch (e) {
+        // A CORS mismatch surfaces here as a bare TypeError ("Failed to fetch") and never reaches the Convex logs.
+        console.error(`KYC document ${doc} failed to load:`, e);
         if (!cancelled) setState({ error: "Couldn't load this document." });
       }
     })();

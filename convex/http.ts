@@ -171,18 +171,44 @@ authRoute("/auth/admin-invite-accept", (ctx, b) =>
 // The admin console fetches each file with its Convex JWT (Authorization: Bearer) and
 // shows it from a blob URL, so KYC files never get a shareable storage URL.
 
-const corsHeaders = () => ({
-  "Access-Control-Allow-Origin": process.env.APP_URL ?? "http://localhost:3000",
-  "Access-Control-Allow-Methods": "GET, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization",
-  "Access-Control-Max-Age": "600",
-  Vary: "Origin",
-});
+/**
+ * Origins allowed to fetch KYC files: APP_URL plus its www/apex twin (the site may redirect
+ * one to the other), and any extra origins in ALLOWED_ORIGINS (comma-separated).
+ * The browser's Origin is echoed back only when it is on this list: a mismatch makes the
+ * browser drop the response silently, with nothing in the Convex logs.
+ */
+function allowedOrigins(): Set<string> {
+  const out = new Set<string>();
+  const add = (raw: string) => {
+    try {
+      const u = new URL(raw.trim());
+      out.add(u.origin);
+      const twin = u.hostname.startsWith("www.") ? u.hostname.slice(4) : `www.${u.hostname}`;
+      if (u.hostname !== "localhost" && !/^[\d.]+$/.test(u.hostname)) out.add(`${u.protocol}//${twin}${u.port ? `:${u.port}` : ""}`);
+    } catch {
+      /* ignore malformed entries */
+    }
+  };
+  add(process.env.APP_URL ?? "http://localhost:3000");
+  for (const o of (process.env.ALLOWED_ORIGINS ?? "").split(",")) if (o.trim()) add(o);
+  return out;
+}
+
+const corsHeaders = (req: Request): Record<string, string> => {
+  const origin = req.headers.get("origin") ?? "";
+  return {
+    ...(allowedOrigins().has(origin) ? { "Access-Control-Allow-Origin": origin } : {}),
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization",
+    "Access-Control-Max-Age": "600",
+    Vary: "Origin",
+  };
+};
 
 http.route({
   path: "/kyc/file",
   method: "OPTIONS",
-  handler: httpAction(async () => new Response(null, { status: 204, headers: corsHeaders() })),
+  handler: httpAction(async (_ctx, req) => new Response(null, { status: 204, headers: corsHeaders(req) })),
 });
 
 http.route({
@@ -192,7 +218,7 @@ http.route({
     const url = new URL(req.url);
     const id = url.searchParams.get("id") ?? "";
     const doc = url.searchParams.get("doc");
-    const headers = { ...corsHeaders(), "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+    const headers = { ...corsHeaders(req), "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
     if (doc !== "idFront" && doc !== "idBack" && doc !== "proofOfAddress") {
       return new Response("Bad request", { status: 400, headers });
     }
