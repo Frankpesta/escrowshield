@@ -241,15 +241,16 @@ export function AssetsAdmin() {
                     </Button>
                   }
                   title={`Price feed: ${a.symbol}`}
-                  description="Exchange tickers used to price this coin in US dollars. Coinbase is tried first, then Kraken."
+                  description="Exchange tickers used to price this coin in US dollars. Coinbase is tried first, then Kraken, then OKX."
                   fields={[
                     { name: "coinbase", label: "Coinbase ticker", mono: true, optional: true, defaultValue: a.priceTickers?.coinbase ?? "", placeholder: `${a.symbol}-USD` },
                     { name: "kraken", label: "Kraken ticker", mono: true, optional: true, defaultValue: a.priceTickers?.kraken ?? "", placeholder: `${a.symbol}USD` },
+                    { name: "okx", label: "OKX ticker", mono: true, optional: true, defaultValue: a.priceTickers?.okx ?? "", placeholder: `${a.symbol}-USDT` },
                     REASON,
                   ]}
                   submitLabel="Save tickers"
                   success="Tickers saved; the price refreshes within a minute"
-                  onSubmit={(v) => setTickers({ key: a.key, tickers: { coinbase: v.coinbase || undefined, kraken: v.kraken || undefined }, reason: v.reason! })}
+                  onSubmit={(v) => setTickers({ key: a.key, tickers: { coinbase: v.coinbase || undefined, kraken: v.kraken || undefined, okx: v.okx || undefined }, reason: v.reason! })}
                 />
                 <span className="flex-1" />
                 <RemoveAsset a={a} />

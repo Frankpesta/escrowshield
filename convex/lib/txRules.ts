@@ -104,3 +104,25 @@ export function isValidTxHash(asset: Pick<Doc<"assets">, "addressRegex" | "txHas
 }
 
 export const PLACEHOLDER_ADDRESS = "SET_IN_ADMIN";
+
+/** Placeholder shown in the tx-hash field, derived from the asset's hash format. */
+export function hashPlaceholder(asset: Pick<Doc<"assets">, "addressRegex" | "txHashRegex">): string {
+  if (isValidTxHash(asset, `0x${"0".repeat(64)}`)) return "0x…";
+  if (isValidTxHash(asset, "0".repeat(64))) return "64 hex characters";
+  return "Transaction hash";
+}
+
+/**
+ * The address a deal should be paid to. Deals copy the asset's address when terms lock, so a
+ * payment in progress is never redirected. A deal that locked while the asset still had the
+ * placeholder has nothing real to protect, so it follows the asset's address once one is set.
+ */
+export function payableAddress(
+  stored: { address: string; memo?: string },
+  asset: Pick<Doc<"assets">, "receivingAddress" | "receivingMemo">,
+): { address: string; memo?: string } {
+  if (stored.address === PLACEHOLDER_ADDRESS && asset.receivingAddress !== PLACEHOLDER_ADDRESS) {
+    return { address: asset.receivingAddress, memo: asset.receivingMemo };
+  }
+  return stored;
+}

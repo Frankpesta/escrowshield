@@ -53,6 +53,7 @@ import type * as lib_money from "../lib/money.js";
 import type * as lib_networks from "../lib/networks.js";
 import type * as lib_notificationCatalogue from "../lib/notificationCatalogue.js";
 import type * as lib_notify from "../lib/notify.js";
+import type * as lib_placeholderDeals from "../lib/placeholderDeals.js";
 import type * as lib_priceSources from "../lib/priceSources.js";
 import type * as lib_quote from "../lib/quote.js";
 import type * as lib_rateLimit from "../lib/rateLimit.js";
@@ -135,6 +136,7 @@ declare const fullApi: ApiFromModules<{
   "lib/networks": typeof lib_networks;
   "lib/notificationCatalogue": typeof lib_notificationCatalogue;
   "lib/notify": typeof lib_notify;
+  "lib/placeholderDeals": typeof lib_placeholderDeals;
   "lib/priceSources": typeof lib_priceSources;
   "lib/quote": typeof lib_quote;
   "lib/rateLimit": typeof lib_rateLimit;

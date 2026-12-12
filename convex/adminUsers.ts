@@ -5,6 +5,9 @@ import { fail, requireAdmin } from "./lib/auth";
 import { audit, requireReason } from "./lib/audit";
 import { notifyUser } from "./lib/notify";
 import { TERMINAL } from "./lib/transitions";
+import { adjust, balanceRow } from "./lib/balances";
+import { formatUnits } from "./lib/money";
+import { parseAdminAmount } from "./lib/adminView";
 
 /** Admin users module (spec §6, plan M7): search, full record, suspend/ban/reactivate, sign out everywhere. */
 
@@ -85,8 +88,29 @@ export const get = query({
     const risk = await ctx.db.query("riskEvents").withIndex("by_user", (x) => x.eq("userId", id)).order("desc").take(20);
     const logins = await ctx.db.query("sessionsLog").withIndex("by_user_at", (x) => x.eq("userId", id)).order("desc").take(15);
     const wallets = (await ctx.db.query("payoutWallets").withIndex("by_user", (x) => x.eq("userId", id)).collect()).filter((w) => w.status === "active");
+    const balanceRows = await ctx.db.query("balances").withIndex("by_user", (x) => x.eq("userId", id)).collect();
+    const assetRows = await ctx.db.query("assets").collect();
+    const balances = assetRows
+      .filter((a) => !a.archivedAt || balanceRows.some((b) => b.assetKey === a.key))
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((a) => {
+        const b = balanceRows.find((r) => r.assetKey === a.key);
+        return {
+          assetKey: a.key,
+          symbol: a.symbol,
+          network: a.network,
+          decimals: a.decimals,
+          available: formatUnits(b?.available ?? "0", a.decimals),
+          pending: formatUnits(b?.pending ?? "0", a.decimals),
+          hasFunds: !!b && (BigInt(b.available) > 0n || BigInt(b.pending) > 0n),
+        };
+      });
+    const adjustments = (await ctx.db.query("balanceEntries").withIndex("by_user_at", (x) => x.eq("userId", id)).order("desc").take(200))
+      .filter((e) => e.kind === "admin_credit" || e.kind === "admin_debit")
+      .slice(0, 20);
     const history = await ctx.db.query("auditLog").withIndex("by_entity", (x) => x.eq("entityType", "user").eq("entityId", id)).order("desc").take(20);
     const actorNames = new Map<string, string>();
+    for (const e of adjustments) if (e.adminId && !actorNames.has(e.adminId)) actorNames.set(e.adminId, (await ctx.db.get(e.adminId))?.username ?? "?");
     for (const h of history) if (h.actorId && !actorNames.has(h.actorId)) actorNames.set(h.actorId, (await ctx.db.get(h.actorId))?.username ?? "?");
     return {
       ...row(u),
@@ -113,6 +137,18 @@ export const get = query({
       risk: risk.map((r) => ({ id: r._id, rule: r.rule, severity: r.severity, resolved: r.resolved, at: r.at })),
       logins: logins.map((l) => ({ id: l._id, event: l.event, ip: l.ip ?? null, country: l.country ?? null, at: l.at })),
       wallets: wallets.map((w) => ({ id: w._id, label: w.label, assetKey: w.assetKey, address: w.address })),
+      balances,
+      adjustments: adjustments.map((e) => {
+        const a = assetRows.find((x) => x.key === e.assetKey);
+        return {
+          id: e._id,
+          symbol: a?.symbol ?? e.assetKey,
+          amount: a ? formatUnits(e.amount, a.decimals) : e.amount,
+          note: e.note ?? null,
+          by: e.adminId ? (actorNames.get(e.adminId) ?? "?") : null,
+          at: e.at,
+        };
+      }),
       history: history.map((h) => ({ id: h._id, action: h.action, by: h.actorId ? (actorNames.get(h.actorId) ?? "?") : h.actorType, reason: h.reason ?? null, at: h.at })),
     };
   },
@@ -163,5 +199,60 @@ export const signOutEverywhere = mutation({
     }
     await audit(ctx, admin, { action: "user.sign_out_all", entityType: "user", entityId: u._id, after: { sessions: n }, reason });
     return n;
+  },
+});
+
+/**
+ * Manually add to or subtract from a user's withdrawable balance in one asset.
+ * Goes through `adjust` (lib/balances.ts), so it leaves an insert-only `balanceEntries` row
+ * (kind admin_credit / admin_debit, with the note and the admin) beside the audit-log entry.
+ * Only the available balance changes; money locked by requested withdrawals is never touched,
+ * and a subtraction can't take the balance below zero. Admin-only: the user gets no
+ * notification and the entry is left out of their balance history (withdrawals.history).
+ */
+export const adjustBalance = mutation({
+  args: {
+    id: v.id("users"),
+    assetKey: v.string(),
+    direction: v.union(v.literal("add"), v.literal("subtract")),
+    /** Human decimal amount in the asset's units, e.g. "12.5". */
+    amount: v.string(),
+    /** Internal: kept on the entry and in the audit log, never shown to the user. */
+    reason: v.string(),
+  },
+  handler: async (ctx, a) => {
+    const admin = await requireAdmin(ctx);
+    const reason = requireReason(a.reason);
+    const u = await ctx.db.get(a.id);
+    if (!u || u.isAdminAccount) fail("NOT_FOUND", "User not found.");
+    if (admin.admin.linkedUserIds.includes(u._id)) fail("OWN_ACCOUNT", "Another admin has to change your own balance.");
+    const asset = await ctx.db.query("assets").withIndex("by_key", (q) => q.eq("key", a.assetKey)).unique();
+    if (!asset) fail("NOT_FOUND", "Asset not found.");
+
+    const units = parseAdminAmount(a.amount, asset.decimals);
+
+    const before = BigInt((await balanceRow(ctx, u._id, asset.key))?.available ?? "0");
+    if (a.direction === "subtract" && units > before) {
+      fail("INSUFFICIENT_BALANCE", `@${u.username} only has ${formatUnits(before, asset.decimals)} ${asset.symbol} available.`);
+    }
+    const delta = a.direction === "add" ? units : -units;
+    await adjust(ctx, {
+      userId: u._id,
+      assetKey: asset.key,
+      available: delta,
+      kind: a.direction === "add" ? "admin_credit" : "admin_debit",
+      note: reason,
+      adminId: admin.user._id,
+    });
+    const shown = `${formatUnits(units, asset.decimals)} ${asset.symbol}`;
+    await audit(ctx, admin, {
+      action: a.direction === "add" ? "balance.credit" : "balance.debit",
+      entityType: "user",
+      entityId: u._id,
+      before: { assetKey: asset.key, available: formatUnits(before, asset.decimals) },
+      after: { assetKey: asset.key, available: formatUnits(before + delta, asset.decimals), change: `${a.direction === "add" ? "+" : "-"}${shown}` },
+      reason,
+    });
+    return { available: formatUnits(before + delta, asset.decimals) };
   },
 });

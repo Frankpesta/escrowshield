@@ -1,5 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation, query } from "./_generated/server";
+import { PLACEHOLDER_ADDRESS } from "./lib/txRules";
+import { fillPlaceholderDeals } from "./lib/placeholderDeals";
 
 /** Public view of an asset: never exposes the receiving address. */
 export const listEnabled = query({
@@ -52,13 +54,15 @@ export const configure = internalMutation({
     if (!asset) throw new Error(`Unknown asset ${key}`);
     const clean = Object.fromEntries(Object.entries(patch).filter(([, val]) => val !== undefined));
     await ctx.db.patch(asset._id, { ...clean, updatedAt: Date.now() });
+    const address = patch.receivingAddress ?? asset.receivingAddress;
+    const filled = address !== PLACEHOLDER_ADDRESS ? await fillPlaceholderDeals(ctx, key, address, patch.receivingMemo ?? asset.receivingMemo) : 0;
     await ctx.db.insert("auditLog", {
       actorType: "system",
       action: "asset.configure_cli",
       entityType: "asset",
       entityId: key,
       before: { enabled: asset.enabled, receivingAddress: asset.receivingAddress },
-      after: clean,
+      after: { ...clean, ...(filled ? { dealsGivenAddress: filled } : {}) },
       at: Date.now(),
     });
   },

@@ -140,6 +140,7 @@ export function UserDetail() {
   const u = useAuthedQuery(api.adminUsers.get, id ? { id } : "skip");
   const setStatus = useMutation(api.adminUsers.setStatus);
   const signOut = useMutation(api.adminUsers.signOutEverywhere);
+  const adjustBalance = useMutation(api.adminUsers.adjustBalance);
 
   if (!id) return <Empty>No user selected.</Empty>;
   if (u === undefined) return <Loading rows={6} />;
@@ -293,6 +294,70 @@ export function UserDetail() {
                   </li>
                 ))}
               </ul>
+            )}
+          </Card>
+          <Card title="Balances" description="Available to withdraw. Pending is locked by requested withdrawals.">
+            {u.balances.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No assets set up.</p>
+            ) : (
+              <ul className="divide-y text-sm">
+                {u.balances.map((b) => (
+                  <li key={b.assetKey} className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+                    <div className="min-w-0">
+                      <p className={b.hasFunds ? "font-mono font-semibold text-navy-900" : "font-mono text-muted-foreground"}>
+                        {b.available} {b.symbol}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {b.network}
+                        {b.pending !== "0" ? ` · ${b.pending} pending` : ""}
+                      </p>
+                    </div>
+                    {!u.closed && (
+                      <FormDialog
+                        trigger={
+                          <Button variant="ghost" size="sm">
+                            Adjust
+                          </Button>
+                        }
+                        title={`Adjust @${u.username}'s ${b.symbol} balance`}
+                        description={`Available now: ${b.available} ${b.symbol} on ${b.network}. Only the available balance changes; it can't go below zero. The user isn't notified.`}
+                        fields={[
+                          { name: "direction", label: "Change", kind: "choice", options: [{ value: "add", label: "Add" }, { value: "subtract", label: "Subtract" }], defaultValue: "add" },
+                          { name: "amount", label: `Amount (${b.symbol})`, mono: true, inputMode: "decimal", placeholder: "0.00", fill: b.hasFunds ? { label: "All available", value: b.available } : undefined },
+                          { name: "reason", label: "Reason (internal, not shown to the user)", kind: "textarea" },
+                        ]}
+                        submitLabel="Save adjustment"
+                        success="Balance updated"
+                        onSubmit={(v) =>
+                          adjustBalance({ id, assetKey: b.assetKey, direction: v.direction === "subtract" ? "subtract" : "add", amount: v.amount!, reason: v.reason! })
+                        }
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {u.adjustments.length > 0 && (
+              <div className="mt-4 border-t pt-3">
+                <p className="mb-2 text-xs font-medium text-muted-foreground">Manual adjustments</p>
+                <ul className="space-y-2 text-xs">
+                  {u.adjustments.map((e) => (
+                    <li key={e.id}>
+                      <p className="flex justify-between gap-2">
+                        <span className={e.amount.startsWith("-") ? "font-mono text-red-700" : "font-mono text-emerald-700"}>
+                          {e.amount.startsWith("-") ? "" : "+"}
+                          {e.amount} {e.symbol}
+                        </span>
+                        <time className="text-muted-foreground">{fmtDateTime(e.at)}</time>
+                      </p>
+                      <p className="text-muted-foreground">
+                        {e.note}
+                        {e.by ? ` · @${e.by}` : ""}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </Card>
           <Card title="Payout wallets">

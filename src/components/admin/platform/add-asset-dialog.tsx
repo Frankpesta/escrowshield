@@ -31,6 +31,7 @@ type Form = {
   memoRequired: boolean;
   coinbase: string;
   kraken: string;
+  okx: string;
   min: string;
   max: string;
   reason: string;
@@ -50,6 +51,7 @@ const EMPTY: Form = {
   memoRequired: false,
   coinbase: "",
   kraken: "",
+  okx: "",
   min: "20",
   max: "100000",
   reason: "",
@@ -117,7 +119,7 @@ export function AddAssetDialog() {
     setF((cur) => {
       const t = defaultTickers(symbol || "X");
       const tickersUntouched = !cur.coinbase || cur.coinbase === defaultTickers(cur.symbol || "X").coinbase;
-      return derive({ ...cur, symbol, ...(tickersUntouched ? { coinbase: symbol ? t.coinbase : "", kraken: symbol ? t.kraken : "" } : {}) });
+      return derive({ ...cur, symbol, ...(tickersUntouched ? { coinbase: symbol ? t.coinbase : "", kraken: symbol ? t.kraken : "", okx: symbol ? t.okx : "" } : {}) });
     });
   }
 
@@ -125,7 +127,7 @@ export function AddAssetDialog() {
     setChecking(true);
     setError(null);
     try {
-      const r = await checkPrice({ symbol: f.symbol, tickers: { coinbase: f.coinbase || undefined, kraken: f.kraken || undefined } });
+      const r = await checkPrice({ symbol: f.symbol, tickers: { coinbase: f.coinbase || undefined, kraken: f.kraken || undefined, okx: f.okx || undefined } });
       if (r.ok) setPrice({ usd: r.usd, source: r.source });
       else {
         setPrice(null);
@@ -156,7 +158,7 @@ export function AddAssetDialog() {
         explorerTxUrl: f.explorerTxUrl,
         explorerAddressUrl: f.explorerAddressUrl,
         memoRequired: f.memoRequired,
-        tickers: { coinbase: f.coinbase || undefined, kraken: f.kraken || undefined },
+        tickers: { coinbase: f.coinbase || undefined, kraken: f.kraken || undefined, okx: f.okx || undefined },
         minUsdCents: Math.round(Number(f.min.replace(/[,$\s]/g, "")) * 100),
         maxUsdCents: Math.round(Number(f.max.replace(/[,$\s]/g, "")) * 100),
         reason: f.reason,
@@ -243,15 +245,18 @@ export function AddAssetDialog() {
 
           <div className="rounded-lg border p-4">
             <p className="text-sm font-medium text-navy-900">Price feed</p>
-            <p className="text-xs text-muted-foreground">Prices come from Coinbase, with Kraken as backup. Tickers are filled in from the symbol; change them if the exchange uses another name.</p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <p className="text-xs text-muted-foreground">Prices come from Coinbase, with Kraken then OKX as backup. Clear a ticker the exchange doesn&apos;t list. Tickers are filled in from the symbol; change them if the exchange uses another name.</p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
               <Field id="aa-cb" label="Coinbase ticker">
                 <Input id="aa-cb" value={f.coinbase} onChange={(e) => { setPrice(null); set("coinbase")(e); }} placeholder="SOL-USD" className="h-10 font-mono" />
               </Field>
               <Field id="aa-kr" label="Kraken ticker">
                 <Input id="aa-kr" value={f.kraken} onChange={(e) => { setPrice(null); set("kraken")(e); }} placeholder="SOLUSD" className="h-10 font-mono" />
               </Field>
-              <Button type="button" variant="outline" className="h-10" disabled={checking || !f.symbol || (!f.coinbase && !f.kraken)} onClick={() => void runCheck()}>
+              <Field id="aa-okx" label="OKX ticker">
+                <Input id="aa-okx" value={f.okx} onChange={(e) => { setPrice(null); set("okx")(e); }} placeholder="SOL-USDT" className="h-10 font-mono" />
+              </Field>
+              <Button type="button" variant="outline" className="h-10" disabled={checking || !f.symbol || (!f.coinbase && !f.kraken && !f.okx)} onClick={() => void runCheck()}>
                 {checking && <Loader2 className="size-4 animate-spin" />} Check price
               </Button>
             </div>

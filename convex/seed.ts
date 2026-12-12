@@ -7,17 +7,52 @@ import { v } from "convex/values";
 import { activeTiers } from "./lib/fees";
 import { internalMutation } from "./_generated/server";
 import { createAdminInviteImpl } from "./authCore";
+import { fillPlaceholderDeals } from "./lib/placeholderDeals";
 import type { MutationCtx } from "./_generated/server";
 import { HELP_ARTICLES, HELP_CATEGORIES, USECASE_FAQ } from "./seedContent";
+import { NETWORK_PRESETS } from "./lib/networks";
 
 const PLACEHOLDER = "SET_IN_ADMIN";
 
-const ASSETS = [
+const PI = NETWORK_PRESETS.find((p) => p.id === "pi")!;
+/** Es-crow's Pi deposit address (muxed M… account, so no separate memo is needed). */
+const PI_DEPOSIT_ADDRESS = "MBC6NRTTQLRCABQHIR5J4R4YDJWFWRAO4ZRQIM2SVI5GSIZ2HZ42QAAAAAAEKQDO4IBL4";
+
+type SeedAsset = {
+  key: string;
+  symbol: string;
+  name: string;
+  network: string;
+  decimals: number;
+  coingeckoId: string;
+  addressRegex: string;
+  explorerTxUrl: string;
+  explorerAddressUrl: string;
+  txHashRegex?: string;
+  priceTickers?: { coinbase?: string; kraken?: string; okx?: string };
+  receivingAddress?: string;
+};
+
+const ASSETS: SeedAsset[] = [
   { key: "USDT_TRON", symbol: "USDT", name: "Tether", network: "Tron (TRC20)", decimals: 6, coingeckoId: "tether", addressRegex: "^T[1-9A-HJ-NP-Za-km-z]{33}$", explorerTxUrl: "https://tronscan.org/#/transaction/{hash}", explorerAddressUrl: "https://tronscan.org/#/address/{address}" },
   { key: "USDT_BSC", symbol: "USDT", name: "Tether", network: "BNB Smart Chain (BEP20)", decimals: 18, coingeckoId: "tether", addressRegex: "^0x[a-fA-F0-9]{40}$", explorerTxUrl: "https://bscscan.com/tx/{hash}", explorerAddressUrl: "https://bscscan.com/address/{address}" },
   { key: "USDC_ETH", symbol: "USDC", name: "USD Coin", network: "Ethereum (ERC20)", decimals: 6, coingeckoId: "usd-coin", addressRegex: "^0x[a-fA-F0-9]{40}$", explorerTxUrl: "https://etherscan.io/tx/{hash}", explorerAddressUrl: "https://etherscan.io/address/{address}" },
   { key: "BTC", symbol: "BTC", name: "Bitcoin", network: "Bitcoin", decimals: 8, coingeckoId: "bitcoin", addressRegex: "^(bc1[a-z0-9]{25,62}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$", explorerTxUrl: "https://mempool.space/tx/{hash}", explorerAddressUrl: "https://mempool.space/address/{address}" },
   { key: "ETH", symbol: "ETH", name: "Ether", network: "Ethereum", decimals: 18, coingeckoId: "ethereum", addressRegex: "^0x[a-fA-F0-9]{40}$", explorerTxUrl: "https://etherscan.io/tx/{hash}", explorerAddressUrl: "https://etherscan.io/address/{address}" },
+  {
+    key: "PI",
+    symbol: "PI",
+    name: "Pi",
+    network: PI.label,
+    decimals: PI.nativeDecimals,
+    coingeckoId: "pi-network",
+    addressRegex: PI.addressRegex,
+    txHashRegex: PI.txHashRegex,
+    explorerTxUrl: PI.explorerTxUrl,
+    explorerAddressUrl: PI.explorerAddressUrl,
+    priceTickers: { okx: "PI-USDT" },
+    receivingAddress: PI_DEPOSIT_ADDRESS,
+  },
 ];
 
 /** Flat 5% on every deal, split equally between buyer and seller (money model v3; pctBps: 100 = 1%). */
@@ -53,10 +88,12 @@ export const all = internalMutation({
         .withIndex("by_key", (q) => q.eq("key", a.key))
         .unique();
       if (exists) continue;
+      const { receivingAddress, ...rest } = a;
+      if (receivingAddress && !new RegExp(a.addressRegex).test(receivingAddress)) throw new Error(`Bad seed address for ${a.key}`);
       await ctx.db.insert("assets", {
-        ...a,
-        enabled: false, // admin enables after setting a real receiving address
-        receivingAddress: PLACEHOLDER,
+        ...rest,
+        enabled: false, // admin enables once the address is real and a live price has arrived
+        receivingAddress: receivingAddress ?? PLACEHOLDER,
         memoRequired: false,
         minUsdCents: 2_000,
         maxUsdCents: 10_000_000,
@@ -109,6 +146,33 @@ export const inviteAdmin = internalMutation({
   args: { email: v.string() },
   handler: async (ctx, { email }): Promise<{ url: string }> => {
     return await createAdminInviteImpl(ctx, email.trim().toLowerCase());
+  },
+});
+
+/**
+ * One-off for existing deployments: add Pi Mainnet with Es-crow's deposit address, or set that
+ * address on an existing PI asset still on the placeholder. Open deals waiting on the placeholder
+ * get the address too. Leaves a PI asset with a different real address alone.
+ *   npx convex run seed:piMainnet
+ */
+export const piMainnet = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const seed = ASSETS.find((a) => a.key === "PI")!;
+    const existing = await ctx.db.query("assets").withIndex("by_key", (q) => q.eq("key", "PI")).unique();
+    const now = Date.now();
+    if (!existing) {
+      const { receivingAddress, ...rest } = seed;
+      const sortOrder = Math.max(-1, ...(await ctx.db.query("assets").collect()).map((x) => x.sortOrder)) + 1;
+      await ctx.db.insert("assets", { ...rest, enabled: false, receivingAddress: receivingAddress!, memoRequired: false, minUsdCents: 2_000, maxUsdCents: 10_000_000, sortOrder, updatedAt: now });
+      await ctx.db.insert("auditLog", { actorType: "system", action: "asset.create", entityType: "asset", entityId: "PI", after: { network: seed.network, receivingAddress }, reason: "Seed Pi Mainnet", at: now });
+      return { created: true, addressSet: true, dealsGivenAddress: 0 };
+    }
+    if (existing.receivingAddress !== PLACEHOLDER) return { created: false, addressSet: false, dealsGivenAddress: 0 };
+    await ctx.db.patch(existing._id, { receivingAddress: PI_DEPOSIT_ADDRESS, updatedAt: now });
+    const filled = await fillPlaceholderDeals(ctx, "PI", PI_DEPOSIT_ADDRESS, existing.receivingMemo);
+    await ctx.db.insert("auditLog", { actorType: "system", action: "asset.update", entityType: "asset", entityId: "PI", before: { receivingAddress: PLACEHOLDER }, after: { receivingAddress: PI_DEPOSIT_ADDRESS, dealsGivenAddress: filled }, reason: "Seed Pi Mainnet deposit address", at: now });
+    return { created: false, addressSet: true, dealsGivenAddress: filled };
   },
 });
 

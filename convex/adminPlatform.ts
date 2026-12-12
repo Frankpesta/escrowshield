@@ -10,6 +10,7 @@ import { formatUnits } from "./lib/money";
 import { QUOTE } from "./lib/quote";
 import { TERMINAL } from "./lib/transitions";
 import { PLACEHOLDER_ADDRESS } from "./lib/txRules";
+import { fillPlaceholderDeals } from "./lib/placeholderDeals";
 
 /** Admin Platform modules (spec §6, plan M7): crypto assets and the fee schedule. */
 
@@ -115,9 +116,11 @@ export const updateAsset = mutation({
     if (Object.keys(patch).length === 0) return;
     const before = Object.fromEntries(Object.keys(patch).map((k) => [k, (asset as Record<string, unknown>)[k]]));
     await ctx.db.patch(asset._id, { ...patch, updatedAt: Date.now() });
-    await audit(ctx, admin, { action: "asset.update", entityType: "asset", entityId: key, before, after: patch, reason });
+    const filled = addressAfter !== PLACEHOLDER_ADDRESS ? await fillPlaceholderDeals(ctx, key, addressAfter, memoAfter as string | undefined) : 0;
+    await audit(ctx, admin, { action: "asset.update", entityType: "asset", entityId: key, before, after: { ...patch, ...(filled ? { dealsGivenAddress: filled } : {}) }, reason });
   },
 });
+
 
 // ───────────────────────── Adding and removing assets ─────────────────────────
 
@@ -142,14 +145,15 @@ function urlProblem(label: string, url: string, placeholder: "{hash}" | "{addres
   return null;
 }
 
-const tickersV = v.object({ coinbase: v.optional(v.string()), kraken: v.optional(v.string()) });
+const tickersV = v.object({ coinbase: v.optional(v.string()), kraken: v.optional(v.string()), okx: v.optional(v.string()) });
 
-function cleanTickers(t: { coinbase?: string; kraken?: string }) {
+function cleanTickers(t: { coinbase?: string; kraken?: string; okx?: string }) {
   const coinbase = t.coinbase?.trim() || undefined;
   const kraken = t.kraken?.trim() || undefined;
-  if (!coinbase && !kraken) fail("INVALID", "Give at least one price ticker (Coinbase or Kraken).");
-  for (const x of [coinbase, kraken]) if (x && !TICKER_RE.test(x)) fail("INVALID", `"${x}" doesn't look like an exchange ticker (e.g. SOL-USD or SOLUSD).`);
-  return { coinbase, kraken };
+  const okx = t.okx?.trim() || undefined;
+  if (!coinbase && !kraken && !okx) fail("INVALID", "Give at least one price ticker (Coinbase, Kraken or OKX).");
+  for (const x of [coinbase, kraken, okx]) if (x && !TICKER_RE.test(x)) fail("INVALID", `"${x}" doesn't look like an exchange ticker (e.g. SOL-USD, SOLUSD or SOL-USDT).`);
+  return { coinbase, kraken, okx };
 }
 
 export const assertAdmin = internalQuery({
@@ -170,7 +174,7 @@ export const checkPrice = action({
     await ctx.runQuery(internal.adminPlatform.assertAdmin, {});
     const tickers = cleanTickers(a.tickers);
     const p = await fetchUsdPrice(a.symbol.trim().toUpperCase(), tickers);
-    return p ? { ok: true, usd: p.usd, source: p.source } : { ok: false, error: "Neither Coinbase nor Kraken returned a USD price for those tickers." };
+    return p ? { ok: true, usd: p.usd, source: p.source } : { ok: false, error: "None of Coinbase, Kraken or OKX returned a price for those tickers." };
   },
 });
 

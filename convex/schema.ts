@@ -449,7 +449,7 @@ export default defineSchema({
     /** Tx hash format; when absent, EVM-style or 64-hex is inferred from the address format. */
     txHashRegex: v.optional(v.string()),
     /** Exchange tickers for the price feed; when absent, the built-in list by symbol is used. */
-    priceTickers: v.optional(v.object({ coinbase: v.optional(v.string()), kraken: v.optional(v.string()) })),
+    priceTickers: v.optional(v.object({ coinbase: v.optional(v.string()), kraken: v.optional(v.string()), okx: v.optional(v.string()) })),
     /** Removed by an admin but kept because deals or the ledger refer to it. */
     archivedAt: v.optional(v.number()),
     sortOrder: v.number(),
@@ -542,7 +542,14 @@ export default defineSchema({
       v.literal("withdrawal_adjusted"),
       v.literal("swap_received"),
       v.literal("swap_returned"),
+      /** Manual change by an admin (adminUsers.adjustBalance); the reason is in `note` and the audit log. */
+      v.literal("admin_credit"),
+      v.literal("admin_debit"),
     ),
+    /** Admin adjustments: the admin's reason. Internal, never shown to the user. */
+    note: v.optional(v.string()),
+    /** The admin who made a manual adjustment. */
+    adminId: v.optional(v.id("users")),
     txId: v.optional(v.id("transactions")),
     settlementId: v.optional(v.id("settlements")),
     withdrawalId: v.optional(v.id("withdrawals")),

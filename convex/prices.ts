@@ -1,12 +1,12 @@
 import { v } from "convex/values";
 import { internalAction, internalMutation, internalQuery, query } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { fetchUsdPrice } from "./lib/priceSources";
+import { fetchUsdPrice, type PriceTickers } from "./lib/priceSources";
 import { buildQuote, QuoteError } from "./lib/quote";
 import { formatUnits } from "./lib/money";
 
 /**
- * Live USD prices from keyless public feeds (Coinbase, then Kraken), refreshed every
+ * Live USD prices from keyless public feeds (Coinbase, then Kraken, then OKX), refreshed every
  * minute by a cron. Rows are keyed by the asset's `coingeckoId`, which is kept as the
  * internal price id so several assets (e.g. USDT on Tron and BSC) share one price.
  */
@@ -31,7 +31,7 @@ export const tracked = internalQuery({
   handler: async (ctx) => {
     // Archived assets aren't priced; disabled ones are, so an admin can see the price before enabling.
     const assets = (await ctx.db.query("assets").collect()).filter((a) => !a.archivedAt);
-    const byId = new Map<string, { symbol: string; tickers?: { coinbase?: string; kraken?: string } }>();
+    const byId = new Map<string, { symbol: string; tickers?: PriceTickers }>();
     for (const a of assets) if (!byId.has(a.coingeckoId)) byId.set(a.coingeckoId, { symbol: a.symbol, tickers: a.priceTickers });
     return [...byId].map(([coingeckoId, x]) => ({ coingeckoId, ...x }));
   },

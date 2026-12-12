@@ -1,19 +1,23 @@
 /**
- * Keyless public price feeds. Coinbase Exchange is primary and Kraken is the
- * fallback. Both return prices as decimal strings, so no float rounding happens
+ * Keyless public price feeds. Coinbase Exchange is primary, Kraken the first
+ * fallback and OKX the last (for coins only OKX lists, such as Pi; its USDT pairs are
+ * taken as USD). Both return prices as decimal strings, so no float rounding happens
  * before the BigInt maths. Neither needs an API key; their public rate limits
  * (several requests per second per IP) are far above one refresh a minute.
  */
 
-export type PricePoint = { usd: string; change24h?: number; source: "coinbase" | "kraken" };
+export type PricePoint = { usd: string; change24h?: number; source: "coinbase" | "kraken" | "okx" };
+export type PriceTickers = { coinbase?: string; kraken?: string; okx?: string };
 
 /** Market tickers for each asset symbol we price. */
-export const PRICE_PAIRS: Record<string, { coinbase?: string; kraken?: string }> = {
+export const PRICE_PAIRS: Record<string, PriceTickers> = {
   BTC: { coinbase: "BTC-USD", kraken: "XBTUSD" },
   ETH: { coinbase: "ETH-USD", kraken: "ETHUSD" },
   USDT: { coinbase: "USDT-USD", kraken: "USDTUSD" },
   // Coinbase has no USDC-USD order book (it converts 1:1), so Kraken is the source.
   USDC: { kraken: "USDCUSD" },
+  // Pi Network trades on neither Coinbase nor Kraken.
+  PI: { okx: "PI-USDT" },
 };
 
 const DECIMAL_RE = /^\d+(\.\d+)?$/;
@@ -54,6 +58,16 @@ export function parseKrakenTicker(body: unknown): PricePoint | null {
   return { usd, change24h: pctChange(usd, first?.o), source: "kraken" };
 }
 
+/** OKX `/api/v5/market/ticker?instId=X`: `{ code: "0", data: [{ last, open24h }] }`. */
+export function parseOkxTicker(body: unknown): PricePoint | null {
+  if (!body || typeof body !== "object") return null;
+  const b = body as { code?: unknown; data?: { last?: unknown; open24h?: unknown }[] };
+  if (b.code !== "0" || !Array.isArray(b.data)) return null;
+  const usd = cleanDecimal(b.data[0]?.last);
+  if (!usd) return null;
+  return { usd, change24h: pctChange(usd, b.data[0]?.open24h), source: "okx" };
+}
+
 const HEADERS = { accept: "application/json", "user-agent": "Es-crow/1.0 (price refresh)" };
 
 async function getJson(url: string): Promise<unknown> {
@@ -63,11 +77,11 @@ async function getJson(url: string): Promise<unknown> {
 }
 
 /**
- * Fetch one asset's USD price: Coinbase first, then Kraken. Uses the asset's own tickers when
+ * Fetch one asset's USD price: Coinbase first, then Kraken, then OKX. Uses the asset's own tickers when
  * given (admin-added assets), else the built-in pairs by symbol. Returns null if both fail.
  */
-export async function fetchUsdPrice(symbol: string, tickers?: { coinbase?: string; kraken?: string }): Promise<PricePoint | null> {
-  const pair = tickers && (tickers.coinbase || tickers.kraken) ? tickers : PRICE_PAIRS[symbol];
+export async function fetchUsdPrice(symbol: string, tickers?: PriceTickers): Promise<PricePoint | null> {
+  const pair = tickers && (tickers.coinbase || tickers.kraken || tickers.okx) ? tickers : PRICE_PAIRS[symbol];
   if (!pair) return null;
   const errors: string[] = [];
   if (pair.coinbase) {
@@ -86,6 +100,15 @@ export async function fetchUsdPrice(symbol: string, tickers?: { coinbase?: strin
       errors.push("kraken: bad payload");
     } catch (e) {
       errors.push(`kraken: ${String(e)}`);
+    }
+  }
+  if (pair.okx) {
+    try {
+      const p = parseOkxTicker(await getJson(`https://www.okx.com/api/v5/market/ticker?instId=${encodeURIComponent(pair.okx)}`));
+      if (p) return p;
+      errors.push("okx: bad payload");
+    } catch (e) {
+      errors.push(`okx: ${String(e)}`);
     }
   }
   console.warn(`No price for ${symbol}: ${errors.join("; ")}`);

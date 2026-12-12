@@ -33,6 +33,8 @@ export async function adjust(
     txId?: Id<"transactions">;
     settlementId?: Id<"settlements">;
     withdrawalId?: Id<"withdrawals">;
+    note?: string;
+    adminId?: Id<"users">;
   },
 ) {
   const now = Date.now();
@@ -51,6 +53,8 @@ export async function adjust(
     txId: a.txId,
     settlementId: a.settlementId,
     withdrawalId: a.withdrawalId,
+    note: a.note,
+    adminId: a.adminId,
     at: now,
   });
 }

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import QRCode from "qrcode";
 import { AlertTriangle, CheckCircle2, Clock, FileText, Hourglass, Loader2, Paperclip, ShieldCheck, X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "../../../../convex/_generated/api";
@@ -276,15 +275,6 @@ function TermsReview({ d }: { d: Detail }) {
   );
 }
 
-function QR({ value }: { value: string }) {
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    QRCode.toDataURL(value, { margin: 1, width: 200, color: { dark: "#0B1830", light: "#FFFFFF" } }).then(setSrc, () => setSrc(null));
-  }, [value]);
-  // eslint-disable-next-line @next/next/no-img-element -- generated data URL
-  return src ? <img src={src} alt="QR code of the payment address" className="size-40 rounded-lg border bg-white p-1" /> : <Skeleton className="size-40" />;
-}
-
 function PaymentPanel({ d }: { d: Detail }) {
   const txId = d.id as Id<"transactions">;
   const info = useAuthedQuery(api.payments.info, { txId });
@@ -334,7 +324,7 @@ function PaymentPanel({ d }: { d: Detail }) {
           TEST DEPLOYMENT: this asset has no real receiving address. Do not send any funds.
         </div>
       )}
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
+      <div>
         <div className="space-y-4">
           <div>
             <p className="text-xs text-muted-foreground">Send exactly</p>
@@ -381,14 +371,13 @@ function PaymentPanel({ d }: { d: Detail }) {
             </p>
           )}
         </div>
-        {info.receivingAddress && <QR value={info.receivingAddress} />}
       </div>
 
       <form onSubmit={onSubmit} className="mt-6 space-y-3 border-t pt-5">
         <p className="font-medium text-navy-900">Already sent it?</p>
         <div className="space-y-1">
           <Label htmlFor="hash">Transaction hash (TXID)</Label>
-          <Input id="hash" className="font-mono text-sm" value={hash} onChange={(e) => setHash(e.target.value.trim())} placeholder={info.asset.key.endsWith("_TRON") || info.asset.key === "BTC" ? "64 hex characters" : "0x…"} spellCheck={false} />
+          <Input id="hash" className="font-mono text-sm" value={hash} onChange={(e) => setHash(e.target.value.trim())} placeholder={info.asset.hashPlaceholder} spellCheck={false} />
         </div>
         <label className="flex items-start gap-2">
           <input type="checkbox" className="mt-1 size-4 accent-emerald-600" checked={confirmNet} onChange={(e) => setConfirmNet(e.target.checked)} />
@@ -431,7 +420,7 @@ function TopupPanel({ d }: { d: Detail }) {
 
   return (
     <Panel tone="warning" icon={AlertTriangle} title="Top up your payment">
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
+      <div>
         <div className="space-y-4">
           <p>
             We received <strong className="font-mono">{info.amountReceivedDisplay} {info.asset.symbol}</strong>, which is less than the{" "}
@@ -457,7 +446,6 @@ function TopupPanel({ d }: { d: Detail }) {
           </div>
           <p className="text-muted-foreground">If you can&apos;t top up, contact support and we&apos;ll refund what we received to your Es-crow balance.</p>
         </div>
-        {info.receivingAddress && <QR value={info.receivingAddress} />}
       </div>
       <form onSubmit={onSubmit} className="mt-6 space-y-3 border-t border-amber-200 pt-5">
         <div className="space-y-1">
@@ -531,7 +519,7 @@ function SwapDepositPanel({ d }: { d: Detail }) {
           TEST DEPLOYMENT: this asset has no real receiving address. Do not send any funds.
         </div>
       )}
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_auto]">
+      <div>
         <div className="space-y-4">
           <p>
             The buyer&apos;s payment is secured. {partial ? `We've received ${dep.received} of the ${dep.amountDue} ${dep.asset.symbol} you agreed. Send the rest:` : "Now send exactly:"}
@@ -557,7 +545,6 @@ function SwapDepositPanel({ d }: { d: Detail }) {
             </p>
           )}
         </div>
-        {dep.receivingAddress && <QR value={dep.receivingAddress} />}
       </div>
       <form onSubmit={onSubmit} className="mt-6 space-y-3 border-t pt-5">
         <div className="space-y-1">

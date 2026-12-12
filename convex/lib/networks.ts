@@ -21,6 +21,7 @@ export type NetworkPreset = {
 const EVM_ADDRESS = "^0x[a-fA-F0-9]{40}$";
 const EVM_TX = "^0x[a-fA-F0-9]{64}$";
 const HEX64 = "^[a-fA-F0-9]{64}$";
+export const PI_ADDRESS = "^(G[A-Z2-7]{55}|M[A-Z2-7]{68})$";
 const evm = (id: string, label: string, keySuffix: string, explorer: string, nativeSymbol: string): NetworkPreset => ({
   id,
   label,
@@ -126,10 +127,24 @@ export const NETWORK_PRESETS: NetworkPreset[] = [
     nativeSymbol: "TON",
     nativeDecimals: 9,
   },
+  {
+    // Stellar-based. Accepts classic G… accounts and muxed M… accounts (which carry their own
+    // memo id, so no separate memo is needed).
+    id: "pi",
+    label: "Pi Mainnet",
+    keySuffix: "_PI",
+    addressRegex: PI_ADDRESS,
+    txHashRegex: HEX64,
+    explorerTxUrl: "https://blockexplorer.minepi.com/mainnet/transactions/{hash}",
+    explorerAddressUrl: "https://blockexplorer.minepi.com/mainnet/accounts/{address}",
+    memoRequired: false,
+    nativeSymbol: "PI",
+    nativeDecimals: 7,
+  },
 ];
 
-/** Default exchange tickers for a symbol (Coinbase "BTC-USD", Kraken "BTCUSD"). */
+/** Default exchange tickers for a symbol (Coinbase "BTC-USD", Kraken "BTCUSD", OKX "BTC-USDT"). */
 export function defaultTickers(symbol: string) {
   const s = symbol.toUpperCase();
-  return { coinbase: `${s}-USD`, kraken: `${s === "BTC" ? "XBT" : s}USD` };
+  return { coinbase: `${s}-USD`, kraken: `${s === "BTC" ? "XBT" : s}USD`, okx: `${s}-USDT` };
 }

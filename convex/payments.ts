@@ -6,7 +6,7 @@ import { requireParty } from "./lib/txAccess";
 import { alertAdmins, notifyUser } from "./lib/notify";
 import { buildQuote, isQuoteLive, QuoteError } from "./lib/quote";
 import { formatUnits } from "./lib/money";
-import { isValidTxHash, PLACEHOLDER_ADDRESS } from "./lib/txRules";
+import { hashPlaceholder, isValidTxHash, payableAddress, PLACEHOLDER_ADDRESS } from "./lib/txRules";
 import { hashRecorded } from "./lib/hashes";
 import { assertNotMaintenance } from "./lib/settings";
 import type { QueryCtx } from "./_generated/server";
@@ -28,14 +28,24 @@ export const info = query({
     if (!asset) fail("NOT_FOUND", "Asset not found.");
     const buyerPaysUsdCents = tx.priceUsdCents + tx.buyerFeeUsdCents;
     const now = Date.now();
+    const pay = tx.receivingAddress ? payableAddress({ address: tx.receivingAddress, memo: tx.receivingMemo }, asset) : null;
     return {
       status: tx.status,
       role: p.role,
-      asset: { key: asset.key, symbol: asset.symbol, name: asset.name, network: asset.network, decimals: asset.decimals, memoRequired: asset.memoRequired, explorerTxUrl: asset.explorerTxUrl },
+      asset: {
+        key: asset.key,
+        symbol: asset.symbol,
+        name: asset.name,
+        network: asset.network,
+        decimals: asset.decimals,
+        memoRequired: asset.memoRequired,
+        explorerTxUrl: asset.explorerTxUrl,
+        hashPlaceholder: hashPlaceholder(asset),
+      },
       buyerPaysUsdCents,
-      receivingAddress: p.role === "buyer" ? (tx.receivingAddress ?? null) : null,
-      receivingMemo: p.role === "buyer" ? (tx.receivingMemo ?? null) : null,
-      isTestAddress: tx.receivingAddress === PLACEHOLDER_ADDRESS,
+      receivingAddress: p.role === "buyer" ? (pay?.address ?? null) : null,
+      receivingMemo: p.role === "buyer" ? (pay?.memo ?? null) : null,
+      isTestAddress: pay?.address === PLACEHOLDER_ADDRESS,
       paymentDeadline: tx.paymentDeadline ?? null,
       quote: tx.quote
         ? { ...tx.quote, amountDueDisplay: formatUnits(tx.quote.amountDue, asset.decimals), live: isQuoteLive(tx.quote, now) }
@@ -60,11 +70,12 @@ async function sellerDepositView(ctx: QueryCtx, tx: Doc<"transactions">, role: "
   if (!a) return null;
   const due = BigInt(d.amountDue);
   const received = BigInt(d.received);
+  const pay = payableAddress({ address: d.receivingAddress, memo: d.receivingMemo }, a);
   return {
-    asset: { key: a.key, symbol: a.symbol, network: a.network, decimals: a.decimals, memoRequired: a.memoRequired, explorerTxUrl: a.explorerTxUrl },
-    receivingAddress: role === "seller" ? d.receivingAddress : null,
-    receivingMemo: role === "seller" ? (d.receivingMemo ?? null) : null,
-    isTestAddress: d.receivingAddress === PLACEHOLDER_ADDRESS,
+    asset: { key: a.key, symbol: a.symbol, network: a.network, decimals: a.decimals, memoRequired: a.memoRequired, explorerTxUrl: a.explorerTxUrl, hashPlaceholder: hashPlaceholder(a) },
+    receivingAddress: role === "seller" ? pay.address : null,
+    receivingMemo: role === "seller" ? (pay.memo ?? null) : null,
+    isTestAddress: pay.address === PLACEHOLDER_ADDRESS,
     amountDue: formatUnits(due, a.decimals),
     received: formatUnits(received, a.decimals),
     remaining: received < due ? formatUnits(due - received, a.decimals) : "0",

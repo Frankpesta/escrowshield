@@ -5,7 +5,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { overpayment, planSettlement } from "../../convex/lib/settlement";
 import { expectCode, getTx, makeUser, setup, type T } from "./helpers";
-import { BUYER_WALLET, DAY, deliverAndAccept, hash, HOUR, reportedPayment, SELLER_WALLET, world, baseDraft } from "./fixtures";
+import { BUYER_WALLET, COMPANY, DAY, deliverAndAccept, hash, HOUR, reportedPayment, SELLER_WALLET, world, baseDraft } from "./fixtures";
 import * as adminPayments from "../../convex/adminPayments";
 import * as adminSettlements from "../../convex/adminSettlements";
 import * as adminTransactions from "../../convex/adminTransactions";
@@ -419,6 +419,7 @@ describe("admin-only access", () => {
       "adminUsers:get": { id: buyer.userId },
       "adminUsers:setStatus": { id: buyer.userId, status: "suspended", reason: "reason here" },
       "adminUsers:signOutEverywhere": { id: buyer.userId, reason: "reason here" },
+      "adminUsers:adjustBalance": { id: buyer.userId, assetKey: "USDT_TRON", direction: "add", amount: "1", reason: "reason here" },
       "adminPlatform:assets": {},
       "adminPlatform:updateAsset": { key: "USDT_TRON", enabled: false, reason: "reason here" },
       "adminPlatform:feeSchedules": {},
@@ -494,5 +495,62 @@ describe("admin-only access", () => {
       await ctx.db.patch(a!._id, { active: false });
     });
     await expectCode(ex.client.query(api.adminPayments.queue, {}), "FORBIDDEN");
+  });
+});
+
+describe("admin balance adjustments", () => {
+  const available = (t: T, userId: Id<"users">) =>
+    t.run(async (ctx) => (await ctx.db.query("balances").withIndex("by_user_asset", (q) => q.eq("userId", userId).eq("assetKey", "USDT_TRON")).unique())?.available ?? "0");
+
+  it("adds and subtracts, never below zero, audited and hidden from the user", async () => {
+    const t = setup();
+    const w = await world(t);
+    const id = w.buyer.userId;
+    const adj = (direction: "add" | "subtract", amount: string) =>
+      w.admin.client.mutation(api.adminUsers.adjustBalance, { id, assetKey: "USDT_TRON", direction, amount, reason: "Manual correction" });
+
+    expect(await adj("add", "100.5")).toEqual({ available: "100.5" });
+    expect(await available(t, id)).toBe("100500000");
+    expect(await adj("subtract", "0.5")).toEqual({ available: "100" });
+    await expectCode(adj("subtract", "100.01"), "INSUFFICIENT_BALANCE");
+    await expectCode(adj("add", "0"), "INVALID_AMOUNT");
+    await expectCode(adj("add", "1.1234567"), "INVALID_AMOUNT"); // USDT has 6 decimals
+    await expectCode(w.admin.client.mutation(api.adminUsers.adjustBalance, { id, assetKey: "USDT_TRON", direction: "add", amount: "1", reason: "" }), "INVALID");
+
+    expect(await auditActions(t)).toEqual(expect.arrayContaining(["balance.credit", "balance.debit"]));
+    const detail = await w.admin.client.query(api.adminUsers.get, { id });
+    expect(detail!.adjustments.map((a) => a.amount)).toEqual(["-0.5", "100.5"]);
+    expect(detail!.balances.find((b) => b.assetKey === "USDT_TRON")).toMatchObject({ available: "100", hasFunds: true });
+
+    // The user sees the new total, but no history entry and no notification about it.
+    expect((await w.buyer.client.query(api.withdrawals.history, {})).credits).toEqual([]);
+    const notes = await t.run((ctx) => ctx.db.query("notifications").collect());
+    expect(notes.filter((n) => n.userId === id && /balance/i.test(n.title))).toEqual([]);
+  });
+});
+
+describe("payment address set after a deal locked", () => {
+  it("a deal that locked on the placeholder shows the asset's real address, and saving the address fills it in", async () => {
+    const t = setup();
+    const w = await world(t);
+    const assetId = (await t.run((ctx) => ctx.db.query("assets").withIndex("by_key", (q) => q.eq("key", "USDT_TRON")).unique()))!._id;
+    const id = (await w.seller.client.mutation(api.transactions.saveDraft, baseDraft)) as Id<"transactions">;
+    await w.seller.client.mutation(api.transactions.send, { id });
+    await w.buyer.client.mutation(api.terms.accept, { txId: id, version: 1, myAddress: BUYER_WALLET });
+    // As if the deal locked while the asset still had no address.
+    await t.run(async (ctx) => {
+      await ctx.db.patch(id, { receivingAddress: "SET_IN_ADMIN" });
+      await ctx.db.patch(assetId, { receivingAddress: "SET_IN_ADMIN" });
+    });
+    expect(await w.buyer.client.query(api.payments.info, { txId: id })).toMatchObject({ receivingAddress: "SET_IN_ADMIN", isTestAddress: true });
+
+    const REAL = "T" + "d".repeat(33);
+    await t.run((ctx) => ctx.db.patch(assetId, { receivingAddress: REAL }));
+    expect(await w.buyer.client.query(api.payments.info, { txId: id })).toMatchObject({ receivingAddress: REAL, isTestAddress: false });
+
+    await t.run((ctx) => ctx.db.patch(assetId, { receivingAddress: "SET_IN_ADMIN" }));
+    await w.admin.client.mutation(api.adminPlatform.updateAsset, { key: "USDT_TRON", receivingAddress: COMPANY, reason: "Real wallet set" });
+    expect((await getTx(t, id))!.receivingAddress).toBe(COMPANY);
+    expect(await w.buyer.client.query(api.payments.info, { txId: id })).toMatchObject({ receivingAddress: COMPANY, asset: { hashPlaceholder: "64 hex characters" } });
   });
 });
